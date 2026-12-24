@@ -5,7 +5,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 
 const byId = Object.fromEntries(LES.map(l => [l.id, l])), dom = id => DOM.find(d => d.id === id[0]);
 /* SITE: the copy that runs on ledgerflow-uae.github.io, where embeds, printing, downloads and installing are allowed */
 const SITE = !!window.LF_SITE, WA = 'https://wa.me/971565625029?text=';
-const NAV = [['home', 'الرئيسية'], ['lessons', 'الوحدات'], ['videos', 'الفيديوهات'], ['practice', 'التدريب'], ['exam', 'الامتحان'], ['cards', 'البطاقات'], ['cases', 'الحالات'], ['journal', 'القيود'], ['lab', 'المعمل'], ['sheet', 'المعادلات'], ['search', 'بحث'], ['plan', 'خطتي'], ['students', 'الطلبة']];
+const NAV = [['home', 'الرئيسية', []], ['lessons', 'الوحدات', [['lessons', 'الوحدات والدروس'], ['videos', 'مكتبة الفيديو']]], ['practice', 'التدريب', [['practice', 'تدريب حر'], ['cases', 'الحالات'], ['journal', 'القيود'], ['cards', 'البطاقات']]], ['exam', 'الامتحان', []], ['sheet', 'المراجع', [['sheet', 'المعادلات'], ['lab', 'المعمل'], ['search', 'بحث']]], ['plan', 'خطتي', [['plan', 'الأسبوعية'], ['sprint', 'يوم بيوم'], ['students', 'الطلبة']]]];
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sum = a => a.reduce((x, y) => x + y, 0), fmt = n => Math.round(n).toLocaleString('en-US');
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -14,7 +14,7 @@ const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.g
 const NUM = '[(√$]*\\d[\\d,.]*[)%]*', OPD = `(?:<b>${NUM}</b>|${NUM})`, MATH = new RegExp(`${OPD}(?:\\s*[−+×÷=≈]\\s*[(√$]*${OPD})+`, 'g');
 const mth = s => s.replace(MATH, x => { const t = x.match(/[.,]$/) ? x.slice(-1) : ''; return `<bdi dir="ltr">${t ? x.slice(0, -1) : x}</bdi>${t}`; });
 /* ---------- saved state ---------- */
-const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, sp: null, diag: null, mute: 0, rate: 1 };
+const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, park: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, sp: null, diag: null, mute: 0, rate: 1 };
 let S = { ...blank };
 try { S = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let owner = false, remote = null, rt = 0, synced = '';
@@ -159,7 +159,10 @@ function mark(e, ok) { const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) 
 const due = () => ALL.filter(q => { const r = S.q[q.id]; return r && (r[5] == null ? r[3] === 0 : r[5] > 0 && r[5] <= Date.now()); });
 const waiting = () => ALL.filter(q => S.q[q.id]?.[5] > Date.now()).length;
 const correct = (s, i) => s.ans[i] != null && s.qs[i].o[s.ans[i]] === 0;
-function start(qs, kind, min, more) { S.ses = { ...more, kind, qs, ans: {}, flag: {}, i: 0, end: min ? Date.now() + min * 6e4 : 0, min, done: false }; save(); location.hash === '#session' ? route() : location.hash = 'session'; }
+/* one exam and one practice can be open together: the one not on screen waits in S.park */
+const isOpen = (s, k) => s && !s.done && (s.kind === 'practice') === (k === 'p') && (k !== 'p' || Object.keys(s.ans).length), opened = k => isOpen(S.ses, k) ? S.ses : isOpen(S.park, k) ? S.park : null, liveEx = () => opened('e');
+function resume(k) { if (!isOpen(S.ses, k) && isOpen(S.park, k)) { const o = S.ses; S.ses = S.park; S.park = o && !o.done ? o : null; S.ses.at = Date.now(); save(); } location.hash === '#session' ? route() : location.hash = 'session'; }
+function start(qs, kind, min, more) { S.park = opened(kind === 'practice' ? 'e' : 'p'); S.ses = { ...more, kind, qs, ans: {}, flag: {}, i: 0, end: min ? Date.now() + min * 6e4 : 0, min, done: false }; save(); location.hash === '#session' ? route() : location.hash = 'session'; }
 const wk = () => ALL.filter(q => S.q[q.id] && S.q[q.id][3] === 0);
 /* units: every lesson has a number (unit.lesson) and up to three question stages */
 const uno = id => DOM.findIndex(d => d.id === id[0]) + 1, lno = id => `${uno(id)}.${LES.filter(l => l.id[0] === id[0]).findIndex(l => l.id === id) + 1}`;
@@ -271,7 +274,7 @@ const P = {
     <div class="w pad"><h2>قبل ما تبدأ: فيديوهات عن الشهادة نفسها</h2>${vgrid(GENV)}${SITE ? '<h3 class="sec">أو اقرأ</h3><ul class="gl"><li><a href="guide/what-is-fmaa.html">إيه هي شهادة FMAA؟ الشروط والرسوم والمواعيد</a></li><li><a href="guide/fmaa-vs-cma.html">الفرق بين FMAA وCMA، وتبدأ بأنهي؟</a></li></ul>' : ''}</div>
     ${SITE ? '<div class="facts"><div class="w pad"><h2>محتاج حد يتابع معاك؟</h2><p>قول لنا موعد امتحانك واللي محتاجه، وهنرد عليك على واتساب بالمتاح.</p><a class="btn pri" href="#join">سجل اهتمامك</a></div></div>' : ''}`;
     player = new Player($('#pv'), byId.d5, 2);
-    $('#dy1').onclick = () => start(daily(), 'practice'); $('#dg').onclick = () => S.ses && S.ses.kind !== 'practice' && !S.ses.done ? ask('عندك اختبار مفتوح', 'لو بدأت تحديد المستوى، الاختبار المفتوح هيتمسح.', 'ابدأ', diagnose) : diagnose();
+    $('#dy1').onclick = () => start(daily(), 'practice'); $('#dg').onclick = () => liveEx() ? ask('عندك اختبار مفتوح', 'لو بدأت تحديد المستوى، الاختبار المفتوح هيتمسح.', 'ابدأ', diagnose) : diagnose();
     if (du) $('#dr').onclick = () => start(shuf(due()).slice(0, 20).map(ent), 'practice');
   },
   lessons() {
@@ -286,7 +289,7 @@ const P = {
     ${C.length || V.length || id === 'a' ? `<h2 class="sec">2. طبق على الوحدة كلها</h2><div class="ls">${C.map(([c, i]) => `<a href="#c-${i}"><span><b>حالة: ${c.t}</b><small>5 أسئلة${S.cs[i] != null ? `، أحسن نتيجة ${S.cs[i]} من 5` : ''}</small></span></a>`).join('')}${id === 'a' ? `<a href="#journal"><span><b>مدرب القيود</b><small>خلصت ${Object.keys(S.je).length} من ${JE.length}</small></span></a>` : ''}${V.map(vrow).join('')}</div>` : ''}
     <h2 class="sec">${C.length || V.length || id === 'a' ? 3 : 2}. امتحان الوحدة</h2><p>20 سؤال في 30 دقيقة بنمط الامتحان، والشرح بعد التسليم. ${best != null ? `أحسن نتيجة ليك <b>${best}%</b> من ${ex.length === 1 ? 'محاولة واحدة' : ex.length + ' محاولات'}.` : ''} لو جبت 75% أو أكتر، انقل على الوحدة اللي بعدها.</p><button class="pri" id="ue">ابدأ امتحان الوحدة ${n}</button>
     <div class="row" style="justify-content:space-between;margin-top:36px">${DOM[n - 2] ? `<a class="btn" href="#s-${DOM[n - 2].id}">الوحدة ${n - 1}</a>` : '<span></span>'}${DOM[n] ? `<a class="btn" href="#s-${DOM[n].id}">الوحدة ${n + 1}: ${DOM[n].ar}</a>` : '<a class="btn" href="#exam">الامتحان الكامل</a>'}</div></div>`;
-    $('#ue').onclick = () => { const f = () => start(exam(20, id), 'exam', 30, { u: id, from: 's-' + id }); S.ses && S.ses.kind !== 'practice' && !S.ses.done ? ask('عندك اختبار مفتوح', 'لو بدأت امتحان الوحدة، الاختبار المفتوح هيتمسح.', 'ابدأ', f) : f(); };
+    $('#ue').onclick = () => { const f = () => start(exam(20, id), 'exam', 30, { u: id, from: 's-' + id }); liveEx() ? ask('عندك اختبار مفتوح', 'لو بدأت امتحان الوحدة، الاختبار المفتوح هيتمسح.', 'ابدأ', f) : f(); };
   },
   lesson(id) {
     const l = byId[id], i = LES.indexOf(l), d = dom(id), sv = SOLVE.filter(v => v.l === id), cs = CASES.map((c, k) => [c, k]).filter(x => x[0].l === id), ST = STG.filter(s => stq(id, s[0]).length), a = acc(id + '.'), nx = ST.findIndex(s => okn(stq(id, s[0])) < stq(id, s[0]).length);
@@ -350,7 +353,7 @@ const P = {
       app.innerHTML = `<div class="w pad"><h1>خطة يوم بيوم</h1><p style="max-width:62ch">اختار يوم امتحانك. هوزع الدروس الأول، وبعدها الحالات والقيود، والامتحانات الكاملة في الآخر. الدروس اللي خلصتها مش هتدخل.</p><p style="max-width:62ch">الامتحان العربي الجاي من 18 إلى 27 يناير 2027، وبعده من 10 إلى 19 مايو 2027. الموعد لازم يتحجز في مركز Prometric الأول، فاتأكد إن فيه مكان فاضي وإن التسجيل لسه مفتوح.</p>
       <div class="fld" style="max-width:320px"><label for="se">يوم الامتحان<input type="date" id="se" value="${def}" min="${iso(dayAt(now, 7))}" max="${iso(dayAt(now, 120))}"></label></div><p id="sm" role="status"></p><div class="row"><button class="pri" id="sg">اعمل الخطة</button>${sp ? '<button id="sc">رجوع لخطتي</button>' : '<button id="s0">حدد مستواك الأول</button>'}</div></div>`;
       $('#sg').onclick = () => { const v = $('#se').value, g = v ? gap(now, v) : 0; if (g < 7) $('#sm').textContent = 'محتاج 7 أيام على الأقل. لو امتحانك أقرب، ركز على امتحان كامل كل يوم وراجع الغلط.'; else if (g > 120) $('#sm').textContent = 'التاريخ بعيد. الخطة الأسبوعية في صفحة خطتي أنسب لك.'; else make(v); };
-      if ($('#sc')) $('#sc').onclick = () => P.sprint(); if ($('#s0')) $('#s0').onclick = () => S.ses && S.ses.kind !== 'practice' && !S.ses.done ? location.hash = 'session' : diagnose(); return;
+      if ($('#sc')) $('#sc').onclick = () => P.sprint(); if ($('#s0')) $('#s0').onclick = () => liveEx() ? resume('e') : diagnose(); return;
     }
     const D = sprint(sp), n = D.length, t = gap(sp.s, now), ok = (i, k, x) => sp.d[i + '.' + k] || (x.l && S.done[x.l]), all = D.flatMap((d, i) => d.map((x, k) => [i, ok(i, k, x)])), late = all.filter(x => x[0] < t && !x[1]).length, dn = all.filter(x => x[1]).length, left = gap(now, sp.e), hr = Math.round(50 / gap(sp.s, sp.e) * 10) / 10;
     app.innerHTML = `<div class="w pad"><h1>خطة يوم بيوم</h1><p><b>${left > 0 ? `فاضل ${left} يوم على الامتحان.` : left === 0 ? 'الامتحان النهاردة. بالتوفيق.' : 'يوم الامتحان عدى.'}</b> خلصت ${dn} من ${all.length} مهمة.${left > 0 ? ` الـ50 ساعة المقترحة معناها حوالي ${hr} ساعة في اليوم.` : ''}</p><span class="trk" style="max-width:420px"><i style="width:${dn / all.length * 100}%"></i></span>
@@ -372,7 +375,7 @@ const P = {
     if (i == null) {
       app.innerHTML = `<div class="w pad"><h1>حالات عملية</h1><p class="mut">كل حالة بيانات شركة وعليها 5 أسئلة. الأرقام بتتغير كل مرة، فتقدر تعيدها لحد ما تثبت.</p><div class="ls">${CASES.map((c, k) => `<a href="#c-${k}"><span>${c.t}<small>${c.s}${S.cs[k] != null ? `، أحسن نتيجة ${S.cs[k]} من 5` : ''}</small></span></a>`).join('')}</div></div>`; return;
     }
-    if (!keep || !cse || cse.i !== i) cse = { ...makeCase(i), a: {} };
+    if (keep === 0 || !cse || cse.i !== i || (!keep && Object.keys(cse.a).length === 5)) cse = { ...makeCase(i), a: {} };
     const c = cse, A = S.lang === 'ar', cls = A ? 'ar' : 'en', tx = s => A ? bd(s) : esc(s), n = Object.keys(c.a).length, sc = c.q.filter((q, k) => q.o[c.a[k]] === 0).length;
     app.innerHTML = `<div class="w pad"><p style="margin:0"><a href="#cases">كل الحالات</a></p><h1>${CASES[i].t}</h1><div class="bar"><b>${n} من 5 اتجاوبوا</b><span style="flex:1"></span><button id="cb" aria-expanded="${calcOn}">آلة حاسبة</button>${langBtn()}<button id="cn">أرقام جديدة</button></div><div class="cs"><div class="csd"><p class="${cls}">${tx(c[A ? 'ar' : 'en'])}</p><table class="tb ${cls}">${c.rows.map(r => r.length < 3 ? `<tr><th colspan="2">${tx(r[A ? 1 : 0])}</th></tr>` : `<tr><td>${tx(r[A ? 1 : 0])}</td><td><bdi dir="${A ? 'auto' : 'ltr'}">${CF[r[3] || 'm'](r[2], A)}</bdi></td></tr>`).join('')}</table></div>
     <div><div class="ca" id="ca" hidden></div>${c.q.map((q, k) => { const a = c.a[k], d = a != null; return `<div class="cq" id="cq${k}"><p class="stem ${cls}">${k + 1}. ${tx(q[A ? 'ar' : 'en'])}</p><div class="op ${A ? 'ar' : ''}">${q.o.map((o, j) => `<button data-q="${k}" data-j="${j}" ${d ? 'disabled' : ''} class="${d ? (o === 0 ? 'r' : j === a ? 'x' : '') : ''}"><i>${(A ? 'أبجد' : 'ABCD')[j]}</i><span>${tx(CF[q.f](q.v[o], A))}</span></button>`).join('')}</div>${d ? `<div class="why"><b class="${q.o[a] === 0 ? 'o' : 'n'}">${q.o[a] === 0 ? 'صح.' : 'غلط.'}</b> ${mth(q.why)}${rep('حالة ' + CASES[i].t + '، سؤال ' + (k + 1), q.ar + '\nالبيانات: ' + c.rows.filter(r => r.length > 2).map(r => r[1] + ' ' + r[2]).join('، ') + '\nالإجابة: ' + CF[q.f](q.v[0], 1))}</div>` : ''}</div>`; }).join('')}
@@ -383,7 +386,7 @@ const P = {
       const k = +b.dataset.q; c.a[k] = +b.dataset.j; const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1;
       if (Object.keys(c.a).length === 5) S.cs[i] = Math.max(S.cs[i] || 0, c.q.filter((q, x) => q.o[c.a[x]] === 0).length); save(); re();
     });
-    $('#cn').onclick = () => { P.cases(i); scrollTo(0, 0); }; if ($('#cn2')) $('#cn2').onclick = $('#cn').onclick;
+    $('#cn').onclick = () => { P.cases(i, 0); scrollTo(0, 0); }; if ($('#cn2')) $('#cn2').onclick = $('#cn').onclick;
     $('#cb').onclick = () => { calcOn = !calcOn; $('#cb').setAttribute('aria-expanded', calcOn); calc(); }; calc();
   },
   search() {
@@ -402,7 +405,7 @@ const P = {
   },
   practice() {
     const sr = ALL.filter(q => S.star[q.id]).length, w = wk().length, u = due().length, wt = waiting();
-    app.innerHTML = `<div class="w pad"><h1>التدريب</h1><p class="mut">اختار، وهتشوف الشرح بعد كل إجابة. من الكيبورد: 1 إلى 4 للاختيار وEnter للتالي.</p><div style="max-width:760px">
+    app.innerHTML = `<div class="w pad"><h1>التدريب</h1>${opened('p') ? `<p><button data-rs="p">كمل التدريب المفتوح: سؤال ${opened('p').i + 1} من ${opened('p').qs.length}</button></p>` : ''}<p class="mut">اختار، وهتشوف الشرح بعد كل إجابة. من الكيبورد: 1 إلى 4 للاختيار وEnter للتالي.</p><div style="max-width:760px">
     <fieldset><legend>نوع الأسئلة</legend><div class="pick">${[['new', 'اللي لسه ماحلتوش الأول'], ['due', `المراجعة المستحقة (${u})`], ['wrong', `كل أخطائي (${w})`], ['star', `المحفوظة (${sr})`], ['xs', 'نمط الامتحان بس'], ['num', 'مسائل بأرقام جديدة كل مرة']].map((x, i) => `<label><input type="radio" name="m" value="${x[0]}" ${i ? '' : 'checked'} ${x[0] === 'wrong' && !w || x[0] === 'due' && !u || x[0] === 'star' && !sr ? 'disabled' : ''}>${x[1]}</label>`).join('')}</div><p class="mut" style="margin-top:10px">السؤال اللي تغلط فيه يرجع بعد يوم، وبعدها 3 أيام، وبعدها أسبوع.${wt ? ` مستني ميعاده: ${wt}.` : ''}</p></fieldset>
     <fieldset><legend>الوحدات</legend><div class="pick">${DOM.map(d => `<label><input type="checkbox" name="d" value="${d.id}" checked>${uno(d.id)}. ${d.ar}</label>`).join('')}</div></fieldset>
     <fieldset><legend><label for="ls">درس محدد (اختياري)</label></legend><div class="fld"><select id="ls"><option value="">كل دروس الوحدات المختارة</option>${DOM.map(d => `<optgroup label="الوحدة ${uno(d.id)}: ${d.ar}">${LES.filter(l => l.id[0] === d.id).map(l => `<option value="${l.id}">${lno(l.id)} ${l.t} (${BANK[l.id].length})</option>`).join('')}</optgroup>`).join('')}</select></div></fieldset>
@@ -417,8 +420,8 @@ const P = {
     };
   },
   exam() {
-    const live = S.ses && S.ses.kind !== 'practice' && !S.ses.done;
-    app.innerHTML = `<div class="w pad"><h1>امتحان المحاكاة</h1><p>بنفس أوزان الأقسام الرسمية. مفيش شرح لحد ما تسلم. البنك ${ALL.length} سؤال، وفوقهم ${GEN.length} قالب مسائل أرقامها بتتغير. الامتحان بيختار الأسئلة اللي ماشفتهاش الأول، وبيبدأ بأسئلة نمط الامتحان، ومعاها أسئلة على جداول بيانات.</p><p class="row">لغة الأسئلة دلوقتي: <b>${S.lang === 'ar' ? 'العربي' : 'الإنجليزي'}</b> ${langBtn()}</p>${live ? '<p><a class="btn pri" href="#session">كمل الاختبار المفتوح</a></p>' : ''}
+    const live = liveEx();
+    app.innerHTML = `<div class="w pad"><h1>امتحان المحاكاة</h1><p>بنفس أوزان الأقسام الرسمية. مفيش شرح لحد ما تسلم. البنك ${ALL.length} سؤال، وفوقهم ${GEN.length} قالب مسائل أرقامها بتتغير. الامتحان بيختار الأسئلة اللي ماشفتهاش الأول، وبيبدأ بأسئلة نمط الامتحان، ومعاها أسئلة على جداول بيانات.</p><p class="row">لغة الأسئلة دلوقتي: <b>${S.lang === 'ar' ? 'العربي' : 'الإنجليزي'}</b> ${langBtn()}</p>
     <div class="exs"><div><h2>كامل</h2><p>80 سؤال في 120 دقيقة، زي الحقيقي.</p><button class="pri" data-x="80,120">ابدأ الكامل</button></div><div><h2>مصغر</h2><p>20 سؤال في 30 دقيقة، كل الأقسام.</p><button data-x="20,30">ابدأ المصغر</button></div><div><h2>وحدة واحدة</h2><p>20 سؤال في 30 دقيقة.</p><div class="fld"><select id="xd" aria-label="الوحدة">${DOM.map(d => `<option value="${d.id}">${uno(d.id)}. ${d.ar}</option>`).join('')}</select><button data-x="20,30,1">ابدأ الوحدة</button></div></div></div>
     ${S.ex.length ? `<h2 class="sec">محاولاتك</h2><table class="tb"><tr><th>التاريخ</th><th>النوع</th><th>النتيجة</th></tr>${S.ex.slice().reverse().map(e => `<tr><td>${new Date(e.t).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}</td><td>${e.n} سؤال${e.u ? `، الوحدة ${uno(e.u)}` : ''}</td><td><b>${Math.round(e.r / e.n * 100)}%</b> (${e.r})</td></tr>`).join('')}</table>` : ''}</div>`;
     wireLang(); app.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const [n, m, d] = b.dataset.x.split(','), u = d && $('#xd').value, f = () => start(exam(+n, u), 'exam', +m, u ? { u, from: 's-' + u } : {}); live ? ask('عندك امتحان مفتوح', 'لو بدأت واحد جديد، القديم هيتمسح.', 'ابدأ الجديد', f) : f(); });
@@ -506,17 +509,33 @@ let lab = null, cur = '';
 function finish() { const s = S.ses; if (!s || s.done) return; s.done = true; const n = s.qs.length; if (s.kind === 'diag') { const r = {}; LES.forEach(l => r[l.id] = 0); s.qs.forEach((e, i) => { const k = correct(s, i); if (s.ans[i] != null) mark(e, k); if (k) r[e.id.split('.')[0]]++; }); S.diag = { t: Date.now(), r }; }
   if (s.kind === 'exam') { s.qs.forEach((e, i) => mark(e, correct(s, i))); S.ex.push({ t: Date.now(), ...(s.u ? { u: s.u } : {}), n, r: s.qs.filter((_, i) => correct(s, i)).length }); } save(); $('#dlg').open && $('#dlg').close(); location.hash === '#session' ? route() : location.hash = 'session'; }
 function tick() { const s = S.ses, c = $('#clk'); if (!s || s.done || s.kind === 'practice') return; const L = Math.max(0, Math.round((s.end - Date.now()) / 1000)); if (!L && cur === 'session') return finish(); if (c) { c.textContent = `${Math.floor(L / 3600)}:${String(Math.floor(L / 60) % 60).padStart(2, '0')}:${String(L % 60).padStart(2, '0')}`; c.classList.toggle('low', L < 300); } }
-setInterval(tick, 1000);
+setInterval(() => { tick(); if (cur !== 'session' && !$('#live').hidden) liveBar(); }, 1000);
 let navOn = 'home';
-function nav() { $('#nav').innerHTML = NAV.filter(n => n[0] !== 'students' || owner || navOn === 'students' || Object.keys(S.stu).length).map(n => `<a href="#${n[0]}" ${n[0] === navOn ? 'aria-current="page"' : ''}>${n[1]}</a>`).join(''); }
+function nav() {
+  const g = NAV.find(n => n[0] === navOn || n[2].some(x => x[0] === navOn)), sb = cur === 'session' || !g ? [] : g[2].filter(x => x[0] !== 'students' || owner || navOn === 'students' || Object.keys(S.stu).length);
+  $('#nav').innerHTML = NAV.map(n => `<a href="#${n[0]}" ${n === g ? 'aria-current="page"' : ''}>${n[1]}</a>`).join('');
+  $('#sub').hidden = sb.length < 2; $('#sub').innerHTML = `<div class="w">${sb.map(x => `<a href="#${x[0]}" ${x[0] === navOn ? 'aria-current="page"' : ''}>${x[1]}</a>`).join('')}</div>`; liveBar();
+}
+/* an open exam stays reachable from every page */
+const clock = t => { const L = Math.max(0, Math.round((t - Date.now()) / 1000)); return `${Math.floor(L / 3600)}:${String(Math.floor(L / 60) % 60).padStart(2, '0')}:${String(L % 60).padStart(2, '0')}`; };
+function liveBar() { const L = liveEx(), b = $('#live'); b.hidden = !L || cur === 'session'; if (!b.hidden) b.innerHTML = `<div class="w"><span>${L.end > Date.now() ? `عندك اختبار مفتوح، فاضل <bdi>${clock(L.end)}</bdi>` : 'وقت الاختبار خلص'}</span><button data-rs="e">${L.end > Date.now() ? 'ارجع له' : 'شوف النتيجة'}</button></div>`; }
+const pos = {}; let last = null, tapped = 0;
+try { history.scrollRestoration = 'manual'; } catch {}
+document.addEventListener('click', e => {
+  tapped = Date.now(); const r = e.target.closest('[data-rs]'); if (r) return resume(r.dataset.rs);
+  const l = e.target.closest('a[href^="#"]'); if (l && l.getAttribute('href').length > 1 && l.getAttribute('href') === location.hash) { e.preventDefault(); route(); }
+}, true);
+/* the same site open in two browser tabs: take the other tab's progress instead of overwriting it */
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { const o = JSON.parse(e.newValue); merge(o); if (o.sp) S.sp = o.sp; if (cur !== 'session') { S.ses = o.ses; S.park = o.park; } liveBar(); } catch {} });
 function route() {
   player?.hush(); if (player) player.on = false; player = null; lab = null;
   const h = location.hash.slice(1), m = h.match(/^(l|s|v|c)-(\w+)$/);
-  cur = m ? (m[1] === 'v' ? 'videos' : m[1] === 'c' ? 'cases' : 'lessons') : P[h] && !['lesson', 'result', 'solve', 'unit'].includes(h) ? h : 'home'; navOn = cur === 'sprint' ? 'plan' : cur === 'session' ? (S.ses && S.ses.kind !== 'practice' ? 'exam' : 'practice') : cur;
+  cur = m ? (m[1] === 'v' ? 'videos' : m[1] === 'c' ? 'cases' : 'lessons') : P[h] && !['lesson', 'result', 'solve', 'unit'].includes(h) ? h : 'home'; navOn = cur === 'session' ? (S.ses && S.ses.kind !== 'practice' ? 'exam' : 'practice') : cur;
+  if (last != null) pos[last] = scrollY; const back = last != null && Date.now() - tapped > 700 ? pos[h] : 0; last = h;
   nav();
   scrollTo(0, 0);
   if (m && m[1] === 'l' && byId[m[2]]) P.lesson(m[2]); else if (m && m[1] === 'v' && SOLVE.some(v => v.id === m[2])) P.solve(m[2]); else if (m && m[1] === 'v') P.videos(); else if (m && m[1] === 'c') P.cases(CASES[m[2]] ? +m[2] : null); else if (m && dom(m[2])) P.unit(dom(m[2]).id); else if (m) P.lessons(); else P[cur]();
-  const a = $('nav [aria-current]'), nv = $('#nav'); if (a && nv.scrollWidth > nv.clientWidth) nv.scrollLeft += a.getBoundingClientRect().left - nv.getBoundingClientRect().left - 60;
+  if (back) scrollTo(0, back);
 }
 if (SITE) document.addEventListener('click', e => {
   const l = e.target.closest('[data-yt]'); if (!l || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); if (player?.on) player.pause();
