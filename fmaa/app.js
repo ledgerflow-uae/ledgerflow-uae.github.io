@@ -5,7 +5,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 
 const byId = Object.fromEntries(LES.map(l => [l.id, l])), dom = id => DOM.find(d => d.id === id[0]);
 /* SITE: the copy that runs on ledgerflow-uae.github.io, where embeds, printing, downloads and installing are allowed */
 const SITE = !!window.LF_SITE, WA = 'https://wa.me/971565625029?text=';
-const NAV = [['home', 'الرئيسية'], ['lessons', 'الدروس'], ['videos', 'الفيديوهات'], ['practice', 'التدريب'], ['exam', 'الامتحان'], ['cards', 'البطاقات'], ['journal', 'القيود'], ['lab', 'المعمل'], ['sheet', 'المعادلات'], ['search', 'بحث'], ['plan', 'خطتي'], ['students', 'الطلبة']];
+const NAV = [['home', 'الرئيسية'], ['lessons', 'الدروس'], ['videos', 'الفيديوهات'], ['practice', 'التدريب'], ['exam', 'الامتحان'], ['cards', 'البطاقات'], ['cases', 'الحالات'], ['journal', 'القيود'], ['lab', 'المعمل'], ['sheet', 'المعادلات'], ['search', 'بحث'], ['plan', 'خطتي'], ['students', 'الطلبة']];
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sum = a => a.reduce((x, y) => x + y, 0), fmt = n => Math.round(n).toLocaleString('en-US');
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -14,18 +14,18 @@ const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.g
 const NUM = '[(√$]*\\d[\\d,.]*[)%]*', OPD = `(?:<b>${NUM}</b>|${NUM})`, MATH = new RegExp(`${OPD}(?:\\s*[−+×÷=≈]\\s*[(√$]*${OPD})+`, 'g');
 const mth = s => s.replace(MATH, x => { const t = x.match(/[.,]$/) ? x.slice(-1) : ''; return `<bdi dir="ltr">${t ? x.slice(0, -1) : x}</bdi>${t}`; });
 /* ---------- saved state ---------- */
-const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, diag: null };
+const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, diag: null, mute: 0, rate: 1 };
 let S = { ...blank };
 try { S = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let owner = false, remote = null, rt = 0, synced = '';
-const packed = () => JSON.stringify({ done: S.done, q: S.q, cards: S.cards, ex: S.ex, date: S.date, hrs: S.hrs, name: S.name, stu: S.stu, sd: S.sd, star: S.star, days: S.days, je: S.je, diag: S.diag });
+const packed = () => JSON.stringify({ done: S.done, q: S.q, cards: S.cards, ex: S.ex, date: S.date, hrs: S.hrs, name: S.name, stu: S.stu, sd: S.sd, star: S.star, days: S.days, je: S.je, cs: S.cs, diag: S.diag });
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
   if (remote) { clearTimeout(rt); rt = setTimeout(push, 2500); }
 }
 async function push() { const p = packed(); if (!remote || p === synced) return; try { await remote.set({ json: p }); synced = p; } catch {} }
 function merge(o) {
-  Object.assign(S.star, o.star); Object.assign(S.je, o.je); if (o.diag && (!S.diag || o.diag.t > S.diag.t)) S.diag = o.diag; for (const k in o.days || {}) S.days[k] = Math.max(S.days[k] || 0, o.days[k]);
+  Object.assign(S.star, o.star); Object.assign(S.je, o.je); Object.entries(o.cs || {}).forEach(([k, v]) => S.cs[k] = Math.max(S.cs[k] || 0, v)); if (o.diag && (!S.diag || o.diag.t > S.diag.t)) S.diag = o.diag; for (const k in o.days || {}) S.days[k] = Math.max(S.days[k] || 0, o.days[k]);
   S.name = S.name || o.name || ''; for (const k in o.sd || {}) S.sd[k] = Math.max(S.sd[k] || 0, o.sd[k]);
   for (const k in o.stu || {}) S.stu[k] = [...new Map([...o.stu[k], ...(S.stu[k] || [])].map(r => [r.t, r])).values()].sort((x, y) => x.t - y.t).slice(-20);
   for (const k in S.sd) if (S.stu[k]) { S.stu[k] = S.stu[k].filter(r => r.t > S.sd[k]); if (!S.stu[k].length) delete S.stu[k]; }
@@ -75,7 +75,7 @@ function voiceUI() {
   const s = $('#vs'); if (s) s.onchange = () => { S.voice = s.value; save(); if (player?.on) player.run(); };
 }
 try { speechSynthesis.addEventListener('voiceschanged', voiceUI); } catch {}
-let player = null, sound = true, rate = 1;
+let player = null, sound = !S.mute, rate = S.rate || 1;
 class Player {
   constructor(el, l, start = 0) {
     this.el = el; this.l = l; this.i = start; this.on = false; this.tok = 0; this.fresh = true;
@@ -85,8 +85,8 @@ class Player {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.i) this.go(+b.dataset.i); else if (b.classList.contains('big') || b.classList.contains('go')) this.on ? this.pause() : this.play();
       else if (b.dataset.c === 'prev') this.go(Math.max(0, this.i - 1)); else if (b.dataset.c === 'next') this.go(Math.min(l.v.length - 1, this.i + 1));
-      else if (b.dataset.c === 'snd') { sound = !sound; this.ui(); if (this.on) this.run(); }
-      else if (b.dataset.c === 'rate') { rate = rate === 1 ? 1.25 : rate === 1.25 ? 1.5 : rate === 1.5 ? .75 : 1; this.ui(); if (this.on) this.run(); }
+      else if (b.dataset.c === 'snd') { sound = !sound; S.mute = sound ? 0 : 1; save(); this.ui(); if (this.on) this.run(); }
+      else if (b.dataset.c === 'rate') { rate = rate === 1 ? 1.25 : rate === 1.25 ? 1.5 : rate === 1.5 ? .75 : 1; S.rate = rate; save(); this.ui(); if (this.on) this.run(); }
       else if (b.dataset.c === 'full') { const p = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); p?.catch?.(() => {}); }
     };
     if (SITE) { el.parentNode.querySelector('.vo')?.remove(); el.insertAdjacentHTML('afterend', '<div class="vo"></div>'); voiceUI(); }
@@ -175,7 +175,7 @@ function daily() {
 }
 const diagnose = () => start(shuf(LES.flatMap(l => shuf(ALL.filter(q => q.l === l.id && !DRILL[q.id])).slice(0, 2))).map(ent), 'diag', 50);
 /* calculator */
-let calcOn = false, calcV = '';
+let cse = null, calcOn = false, calcV = '';
 function calc() {
   const b = $('#ca'); if (!b) return; b.hidden = !calcOn; if (!calcOn) return;
   b.innerHTML = `<output>${esc(calcV || '0')}</output><div>${['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '=', '+', '(', ')', '√', 'C'].map(k => `<button data-c="${k}">${k}</button>`).join('')}</div>`;
@@ -233,7 +233,7 @@ const P = {
     const n = nextL(), dn = LES.filter(l => S.done[l.id]).length;
     const du = due().length;
     app.innerHTML = `${du ? `<div class="due"><div class="w"><b>مراجعة النهاردة: ${du === 1 ? 'سؤال واحد' : du === 2 ? 'سؤالين' : du + (du < 11 ? ' أسئلة' : ' سؤال')}</b><button id="dr">راجعهم دلوقتي</button></div></div>` : ''}<div class="hero"><div class="w"><div><h1>ذاكر FMAA بالفيديو، وادخل الامتحان جاهز</h1><p>${LES.length} فيديو شرح و${SOLVE.length} فيديو حل مسائل بالعربي، و${ALL.length} سؤال بالإنجليزي أو العربي وشرح كل اختيار، وامتحان محاكاة بنفس التوقيت.</p><div class="row"><a class="btn pri" href="#l-${n.id}">${dn ? 'كمل: ' + n.t : 'ابدأ أول درس'}</a><a class="btn" href="#exam">جرب الامتحان</a></div></div><div><div id="pv"></div></div></div></div>
-    <div class="w" style="padding-top:26px"><div class="start" style="margin-bottom:0"><button id="dy1"><b>جلسة النهاردة</b><small>15 سؤال متفصلين عليك: مراجعة، وأضعف دروسك، وجديد.</small></button><button id="dg"><b>${S.diag ? 'أعد تحديد المستوى' : 'حدد مستواك'}</b><small>38 سؤال، اتنين من كل درس، وبعدها الخطة تترتب حسب ضعفك.</small></button><a href="#journal"><b>مدرب القيود</b><small>${JE.length} عملية تسجلها بنفسك. خلصت ${Object.keys(S.je).length}.</small></a></div></div>
+    <div class="w" style="padding-top:26px"><div class="start" style="margin-bottom:0"><button id="dy1"><b>جلسة النهاردة</b><small>15 سؤال متفصلين عليك: مراجعة، وأضعف دروسك، وجديد.</small></button><button id="dg"><b>${S.diag ? 'أعد تحديد المستوى' : 'حدد مستواك'}</b><small>38 سؤال، اتنين من كل درس، وبعدها الخطة تترتب حسب ضعفك.</small></button><a href="#journal"><b>مدرب القيود</b><small>${JE.length} عملية تسجلها بنفسك. خلصت ${Object.keys(S.je).length}.</small></a><a href="#cases"><b>حالات عملية</b><small>${CASES.length} حالات بقوائم وجداول، وأرقام جديدة كل مرة.</small></a></div></div>
     <div class="w st4">${[['أيام مذاكرة ورا بعض', streak()], ['أسئلة اتحلت النهاردة', S.days[dkey(new Date())] || 0], ['شفت من البنك', `${Object.keys(S.q).length} / ${ALL.length}`], ['دقتك', acc('') ? acc('').p + '%' : 'لسه']].map(x => `<div><b><bdi>${x[1]}</bdi></b><small>${x[0]}</small></div>`).join('')}</div>
     <div class="w pad" style="padding-top:0"><h2>وزن كل قسم في الامتحان ومستواك فيه</h2>${DOM.map(d => { const L = LES.filter(l => l.id[0] === d.id), a = acc(d.id); return `<a class="dm" href="#s-${d.id}"><span><b>${d.ar}</b><small class="en" style="text-align:right">${d.en}</small></span><span class="trk"><i style="width:${d.w * 4}%"></i></span><em><b>${d.w}%</b>${L.filter(l => S.done[l.id]).length} من ${L.length} دروس${a ? `<br>دقتك ${a.p}%` : ''}</em></a>`; }).join('')}</div>
     <div class="facts"><div class="w pad"><h2>الامتحان في سطور</h2><dl><div><dt>الأسئلة</dt><dd>80 MCQ</dd></div><div><dt>المدة</dt><dd>ساعتين</dd></div><div><dt>النجاح</dt><dd>200 من 300</dd></div><div><dt>رسوم الامتحان</dt><dd>$299</dd></div><div><dt>المذاكرة المقترحة</dt><dd>50 ساعة</dd></div></dl><p>الإنجليزي متاح طول السنة. العربي في مواعيد محددة: 18 إلى 27 يناير 2027، و10 إلى 19 مايو 2027. مفيش شروط مؤهل أو خبرة. البيانات من <a href="https://www.gleim.com/fmaa-review/about-fmaa-exam/">Gleim</a> و<a href="https://www.imaglobal.org/certifications/fmaa/how-to">IMA</a> بتاريخ 24 ديسمبر 2026. راجع موقع IMA قبل ما تدفع.</p></div></div>
@@ -296,6 +296,24 @@ const P = {
       if (good === need) { S.je[i] = 1; const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1; save(); show(true, 'صح.'); } else show(false, dr !== cr ? `القيد مش متوازن: مدين ${fmt(dr)} ودائن ${fmt(cr)}. السطور الحمرا محتاجة تعديل.` : `${good} من ${need} سطور صح. راجع الحساب والجانب في السطور الحمرا.`);
     };
     $('#js').onclick = () => show(null, 'الحل.'); $('#jp').onclick = () => { P.journal(i - 1); scrollTo(0, 0); }; $('#jn').onclick = () => { P.journal((i + 1) % JE.length); scrollTo(0, 0); }; app.querySelector('.lg').onclick = () => { S.lang = isAr ? 'en' : 'ar'; save(); P.journal(i); };
+  },
+  cases(i = null, keep) {
+    if (i == null) {
+      app.innerHTML = `<div class="w pad"><h1>حالات عملية</h1><p class="mut">كل حالة بيانات شركة وعليها 5 أسئلة. الأرقام بتتغير كل مرة، فتقدر تعيدها لحد ما تثبت.</p><div class="ls">${CASES.map((c, k) => `<a href="#c-${k}"><span>${c.t}<small>${c.s}${S.cs[k] != null ? `، أحسن نتيجة ${S.cs[k]} من 5` : ''}</small></span></a>`).join('')}</div></div>`; return;
+    }
+    if (!keep || !cse || cse.i !== i) cse = { ...makeCase(i), a: {} };
+    const c = cse, A = S.lang === 'ar', cls = A ? 'ar' : 'en', tx = s => A ? bd(s) : esc(s), n = Object.keys(c.a).length, sc = c.q.filter((q, k) => q.o[c.a[k]] === 0).length;
+    app.innerHTML = `<div class="w pad"><p style="margin:0"><a href="#cases">كل الحالات</a></p><h1>${CASES[i].t}</h1><div class="bar"><b>${n} من 5 اتجاوبوا</b><span style="flex:1"></span><button id="cb" aria-expanded="${calcOn}">آلة حاسبة</button>${langBtn()}<button id="cn">أرقام جديدة</button></div><div class="cs"><div class="csd"><p class="${cls}">${tx(c[A ? 'ar' : 'en'])}</p><table class="tb ${cls}">${c.rows.map(r => r.length < 3 ? `<tr><th colspan="2">${tx(r[A ? 1 : 0])}</th></tr>` : `<tr><td>${tx(r[A ? 1 : 0])}</td><td><bdi dir="${A ? 'auto' : 'ltr'}">${CF[r[3] || 'm'](r[2], A)}</bdi></td></tr>`).join('')}</table></div>
+    <div><div class="ca" id="ca" hidden></div>${c.q.map((q, k) => { const a = c.a[k], d = a != null; return `<div class="cq" id="cq${k}"><p class="stem ${cls}">${k + 1}. ${tx(q[A ? 'ar' : 'en'])}</p><div class="op ${A ? 'ar' : ''}">${q.o.map((o, j) => `<button data-q="${k}" data-j="${j}" ${d ? 'disabled' : ''} class="${d ? (o === 0 ? 'r' : j === a ? 'x' : '') : ''}"><i>${(A ? 'أبجد' : 'ABCD')[j]}</i><span>${tx(CF[q.f](q.v[o], A))}</span></button>`).join('')}</div>${d ? `<div class="why"><b class="${q.o[a] === 0 ? 'o' : 'n'}">${q.o[a] === 0 ? 'صح.' : 'غلط.'}</b> ${mth(q.why)}</div>` : ''}</div>`; }).join('')}
+    ${n === 5 ? `<div id="cr" role="status"><h2 style="margin-top:0">${sc} من 5</h2><p>${sc === 5 ? 'ممتاز. جرب حالة تانية.' : 'اقرأ شرح الأسئلة الغلط، وبعدها أعد الحالة بأرقام جديدة.'}</p><div class="row"><button class="pri" id="cn2">أعدها بأرقام جديدة</button><a class="btn" href="#l-${CASES[i].l}">راجع الدرس</a><a class="btn" href="#c-${(i + 1) % CASES.length}">الحالة اللي بعدها</a></div></div>` : ''}</div></div></div>`;
+    const re = () => { const y = scrollY; P.cases(i, 1); scrollTo(0, y); };
+    app.querySelector('.lg').onclick = () => { S.lang = A ? 'en' : 'ar'; save(); re(); };
+    app.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      const k = +b.dataset.q; c.a[k] = +b.dataset.j; const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1;
+      if (Object.keys(c.a).length === 5) S.cs[i] = Math.max(S.cs[i] || 0, c.q.filter((q, x) => q.o[c.a[x]] === 0).length); save(); re();
+    });
+    $('#cn').onclick = () => { P.cases(i); scrollTo(0, 0); }; if ($('#cn2')) $('#cn2').onclick = $('#cn').onclick;
+    $('#cb').onclick = () => { calcOn = !calcOn; $('#cb').setAttribute('aria-expanded', calcOn); calc(); }; calc();
   },
   search() {
     app.innerHTML = `<div class="w pad"><h1>بحث</h1><p class="mut">في الدروس والمصطلحات و${ALL.length} سؤال، بالعربي أو الإنجليزي.</p><label class="sr" for="sq">كلمة البحث</label><div class="fld" style="max-width:640px"><input id="sq" type="search" placeholder="مثال: break-even أو إهلاك" autocomplete="off"></div><div id="sr" role="status"></div></div>`;
@@ -422,11 +440,11 @@ let navOn = 'home';
 function nav() { $('#nav').innerHTML = NAV.filter(n => n[0] !== 'students' || owner || navOn === 'students' || Object.keys(S.stu).length).map(n => `<a href="#${n[0]}" ${n[0] === navOn ? 'aria-current="page"' : ''}>${n[1]}</a>`).join(''); }
 function route() {
   player?.hush(); if (player) player.on = false; player = null; lab = null;
-  const h = location.hash.slice(1), m = h.match(/^(l|s|v)-(\w+)$/);
-  cur = m ? (m[1] === 'v' ? 'videos' : 'lessons') : P[h] && !['lesson', 'result', 'solve'].includes(h) ? h : 'home'; navOn = cur === 'session' ? (S.ses && S.ses.kind !== 'practice' ? 'exam' : 'practice') : cur;
+  const h = location.hash.slice(1), m = h.match(/^(l|s|v|c)-(\w+)$/);
+  cur = m ? (m[1] === 'v' ? 'videos' : m[1] === 'c' ? 'cases' : 'lessons') : P[h] && !['lesson', 'result', 'solve'].includes(h) ? h : 'home'; navOn = cur === 'session' ? (S.ses && S.ses.kind !== 'practice' ? 'exam' : 'practice') : cur;
   nav();
   scrollTo(0, 0);
-  if (m && m[1] === 'l' && byId[m[2]]) P.lesson(m[2]); else if (m && m[1] === 'v' && SOLVE.some(v => v.id === m[2])) P.solve(m[2]); else if (m && m[1] === 'v') P.videos(); else if (m) P.lessons(m[2]); else P[cur]();
+  if (m && m[1] === 'l' && byId[m[2]]) P.lesson(m[2]); else if (m && m[1] === 'v' && SOLVE.some(v => v.id === m[2])) P.solve(m[2]); else if (m && m[1] === 'v') P.videos(); else if (m && m[1] === 'c') P.cases(CASES[m[2]] ? +m[2] : null); else if (m) P.lessons(m[2]); else P[cur]();
   const a = $('nav [aria-current]'), nv = $('#nav'); if (a && nv.scrollWidth > nv.clientWidth) nv.scrollLeft += a.getBoundingClientRect().left - nv.getBoundingClientRect().left - 60;
 }
 if (SITE) document.addEventListener('click', e => {
