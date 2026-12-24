@@ -5,7 +5,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 
 const byId = Object.fromEntries(LES.map(l => [l.id, l])), dom = id => DOM.find(d => d.id === id[0]);
 /* SITE: the copy that runs on ledgerflow-uae.github.io, where embeds, printing, downloads and installing are allowed */
 const SITE = !!window.LF_SITE, WA = 'https://wa.me/971565625029?text=';
-const NAV = [['home', 'الرئيسية'], ['lessons', 'الدروس'], ['videos', 'الفيديوهات'], ['practice', 'التدريب'], ['exam', 'الامتحان'], ['cards', 'البطاقات'], ['cases', 'الحالات'], ['journal', 'القيود'], ['lab', 'المعمل'], ['sheet', 'المعادلات'], ['search', 'بحث'], ['plan', 'خطتي'], ['students', 'الطلبة']];
+const NAV = [['home', 'الرئيسية'], ['lessons', 'الوحدات'], ['videos', 'الفيديوهات'], ['practice', 'التدريب'], ['exam', 'الامتحان'], ['cards', 'البطاقات'], ['cases', 'الحالات'], ['journal', 'القيود'], ['lab', 'المعمل'], ['sheet', 'المعادلات'], ['search', 'بحث'], ['plan', 'خطتي'], ['students', 'الطلبة']];
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sum = a => a.reduce((x, y) => x + y, 0), fmt = n => Math.round(n).toLocaleString('en-US');
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -134,6 +134,7 @@ const mins = l => Math.max(1, Math.round(sum(l.v.map(s => s[0].length)) * 78 / 6
 const GSK = GEN.map(f => f()[1].replace(/\$?\d[\d,]*%?/g, '#'));
 const unitAr = o => /^(Under|Over)applied by/.test(o) ? (o[0] === 'U' ? 'محملة بالنقص بمبلغ ' : 'محملة بالزيادة بمبلغ ') + o.split(' by ')[1] : o.replace(/ unfavorable/, ' غير ملائم').replace(/ favorable/, ' ملائم').replace(/ units/, ' وحدة').replace(/ times/, ' مرة').replace(/ days/, ' يومًا');
 function ar(e, q) {
+  if (e.c) return { stem: e.c.ar, opts: e.c.v.map(v => CF[e.c.f](v, true)) };
   if (e.g) { const n = q.stem.match(/\$?\d[\d,]*%?/g) || [], i = GSK.indexOf(q.stem.replace(/\$?\d[\d,]*%?/g, '#')); let k = 0; return i < 0 ? null : { stem: GAR[i].replace(/#/g, () => n[k++]), opts: q.opts.map(unitAr) }; }
   const [l, i] = e.id.split('.'), a = AR[l][+i]; return a && { stem: a.s, opts: a.o || q.opts.map(unitAr) };
 }
@@ -143,14 +144,14 @@ const txt = (q, s) => q.ar ? bd(s) : esc(s);
 const langBtn = () => `<button class="lg" ${S.lang === 'ar' ? 'lang="en" dir="ltr"' : ''}>${S.lang === 'ar' ? 'Questions in English' : 'الأسئلة بالعربي'}</button>`;
 const wireLang = () => app.querySelectorAll('.lg').forEach(b => b.onclick = () => { S.lang = S.lang === 'ar' ? 'en' : 'ar'; save(); const y = scrollY; P[cur === 'session' && S.ses?.done ? 'result' : cur](); scrollTo(0, y); });
 const ALL = LES.flatMap(l => BANK[l.id].map((q, i) => ({ id: l.id + '.' + i, l: l.id })));
-const getQ = e => e.g ? { l: e.g[0], stem: e.g[1], opts: e.g.slice(2, 6), why: e.g[6], no: e.g[7] || [] } : (q => ({ l: e.id.split('.')[0], stem: q[0], opts: q.slice(1, 5), why: q[5], no: q[6] || [] }))(BANK[e.id.split('.')[0]][+e.id.split('.')[1]]);
+const getQ = e => e.c ? { l: e.c.l, stem: e.c.en, opts: e.c.v.map(v => CF[e.c.f](v)), why: e.c.why, no: [], tb: e.c.rows } : e.g ? { l: e.g[0], stem: e.g[1], opts: e.g.slice(2, 6), why: e.g[6], no: e.g[7] || [] } : (q => ({ l: e.id.split('.')[0], stem: q[0], opts: q.slice(1, 5), why: q[5], no: q[6] || [] }))(BANK[e.id.split('.')[0]][+e.id.split('.')[1]]);
 const ent = x => ({ ...x, o: shuf([0, 1, 2, 3]) });
 const makeG = f => { for (let k = 0; k < 60; k++) { const g = f(); if (new Set(g.slice(2, 6)).size === 4) return ent({ g: [...g, GWHY[GEN.indexOf(f)]] }); } };
 const gens = p => GEN.map(f => [f, f()[0]]).filter(x => x[1].startsWith(p));
 const acc = p => { let r = 0, n = 0; for (const k in S.q) if (k.startsWith(p)) { r += S.q[k][0]; n += S.q[k][0] + S.q[k][1]; } return n ? { p: Math.round(r / n * 100), n } : null; };
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`;
 function streak() { const d = today(); let n = 0; if (!S.days[dkey(d)]) d.setDate(d.getDate() - 1); while (S.days[dkey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
-function mark(e, ok) { const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1; if (e.g) return; const r = S.q[e.id] || [0, 0, 0]; r[ok ? 0 : 1]++; r[2] = Date.now(); r[3] = ok ? 1 : 0;
+function mark(e, ok) { const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1; if (e.g || e.c) return; const r = S.q[e.id] || [0, 0, 0]; r[ok ? 0 : 1]++; r[2] = Date.now(); r[3] = ok ? 1 : 0;
   /* spaced review: a miss comes back after 1 day, then 3, then 7, then leaves the list. r[4] step, r[5] due time (0 = finished) */
   const day = n => { const d = today(); d.setDate(d.getDate() + n); return d.getTime(); };
   if (!ok) { r[4] = 0; r[5] = day(1); } else if (r[5] && r[5] <= Date.now()) { r[4]++; r[5] = r[4] === 1 ? day(3) : r[4] === 2 ? day(7) : 0; }
@@ -158,12 +159,26 @@ function mark(e, ok) { const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) 
 const due = () => ALL.filter(q => { const r = S.q[q.id]; return r && (r[5] == null ? r[3] === 0 : r[5] > 0 && r[5] <= Date.now()); });
 const waiting = () => ALL.filter(q => S.q[q.id]?.[5] > Date.now()).length;
 const correct = (s, i) => s.ans[i] != null && s.qs[i].o[s.ans[i]] === 0;
-function start(qs, kind, min) { S.ses = { kind, qs, ans: {}, flag: {}, i: 0, end: min ? Date.now() + min * 6e4 : 0, min, done: false }; save(); location.hash === '#session' ? route() : location.hash = 'session'; }
+function start(qs, kind, min, more) { S.ses = { ...more, kind, qs, ans: {}, flag: {}, i: 0, end: min ? Date.now() + min * 6e4 : 0, min, done: false }; save(); location.hash === '#session' ? route() : location.hash = 'session'; }
 const wk = () => ALL.filter(q => S.q[q.id] && S.q[q.id][3] === 0);
+/* units: every lesson has a number (unit.lesson) and up to three question stages */
+const uno = id => DOM.findIndex(d => d.id === id[0]) + 1, lno = id => `${uno(id)}.${LES.filter(l => l.id[0] === id[0]).findIndex(l => l.id === id) + 1}`;
+const STG = [['b', 'أساسيات', 'تعريفات وتصنيف سريع، علشان تثبت المصطلحات.'], ['p', 'تطبيق', 'أسئلة مباشرة ومسائل قصيرة على الدرس.'], ['x', 'نمط الامتحان', 'سيناريوهات وبيانات شركات بأسلوب أسئلة الامتحان.']];
+const stage = id => DRILL[id] ? 'b' : XS[id] ? 'x' : 'p', stq = (l, s) => ALL.filter(q => q.l === l && stage(q.id) === s), okn = Q => Q.filter(q => S.q[q.id]?.[3] === 1).length;
+const table = (rows, A) => `<table class="tb ex-t ${A ? 'ar' : 'en'}">${rows.map(r => r.length < 3 ? `<tr><th colspan="2">${esc(r[A ? 1 : 0])}</th></tr>` : `<tr><td>${A ? bd(r[1]) : esc(r[0])}</td><td style="text-align:end;white-space:nowrap"><bdi dir="${A ? 'auto' : 'ltr'}">${CF[r[3] || 'm'](r[2], A)}</bdi></td></tr>`).join('')}</table>`;
+/* questions with a data table, made from the case studies */
+function exhibits(p, n) {
+  const L = shuf(CASES.map((c, i) => i).filter(i => CASES[i].l.startsWith(p)).flatMap(i => [0, 1, 2, 3, 4].map(k => [i, k]))).slice(0, n);
+  return L.map(([i, k]) => { const c = makeCase(i), q = c.q[k]; return ent({ c: { l: CASES[i].l, en: c.en + ' ' + q.en, ar: c.ar + ' ' + q.ar, rows: c.rows, v: q.v, f: q.f, why: q.why } }); });
+}
+function train(l, s) {
+  const Q = shuf(stq(l, s)).sort((a, b) => (S.q[a.id]?.[3] ?? -1) - (S.q[b.id]?.[3] ?? -1) || (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0));
+  const g = s === 'x' ? [...exhibits(l, 2), ...shuf(gens(l)).slice(0, 3).map(x => makeG(x[0])).filter(Boolean)] : []; start([...Q.slice(0, 12 - g.length).map(ent), ...g], 'practice', 0, { from: 'l-' + l });
+}
 function exam(n, d) {
   const out = []; for (const D of DOM.filter(x => !d || x.id === d)) {
-    const k = d ? n : Math.round(n * D.w / 100), g = shuf(gens(D.id)).slice(0, Math.round(k / 5)).map(x => makeG(x[0])).filter(Boolean);
-    const old = (a, b) => (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0), pool = shuf(ALL.filter(q => q.l[0] === D.id)).sort(old), dr = pool.filter(q => DRILL[q.id]).slice(0, Math.round(k / 4)), st = [...dr, ...pool.filter(q => !DRILL[q.id]).slice(0, k - g.length - dr.length)]; out.push(...st.map(ent), ...g);
+    const k = d ? n : Math.round(n * D.w / 100), xh = exhibits(D.id, Math.round(k / 10)), g = [...xh, ...shuf(gens(D.id)).slice(0, Math.round(k / 5) - xh.length + (xh.length ? 1 : 0)).map(x => makeG(x[0])).filter(Boolean)];
+    const old = (a, b) => (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0), pool = shuf(ALL.filter(q => q.l[0] === D.id)).sort((a, b) => old(a, b) || (XS[b.id] || 0) - (XS[a.id] || 0)), dr = pool.filter(q => DRILL[q.id]).slice(0, Math.round(k / 10)), st = [...dr, ...pool.filter(q => !DRILL[q.id]).slice(0, k - g.length - dr.length)]; out.push(...st.map(ent), ...g);
   } return shuf(out);
 }
 /* today's session: due reviews, then weak lessons, then unseen questions, with a few number problems */
@@ -173,14 +188,14 @@ function daily() {
   if (W.length) add(ALL.filter(q => W.includes(q.l)), 5); add(ALL.filter(q => !S.q[q.id]), 13 - out.length); add(ALL, 13 - out.length);
   const g = shuf(GEN.map(f => [f, f()[0]])).sort((a, b) => W.includes(b[1]) - W.includes(a[1])).slice(0, 15 - out.length).map(x => makeG(x[0])).filter(Boolean); return [...out.map(ent), ...g];
 }
-const diagnose = () => start(shuf(LES.flatMap(l => shuf(ALL.filter(q => q.l === l.id && !DRILL[q.id])).slice(0, 2))).map(ent), 'diag', 50);
+const diagnose = () => start(shuf(LES.flatMap(l => shuf(ALL.filter(q => q.l === l.id && XS[q.id])).slice(0, 2))).map(ent), 'diag', 50);
 /* calculator */
 const rep = (id, t) => SITE ? ` <a class="rp" target="_blank" rel="noopener" href="${esc(WA + encodeURIComponent(`بلاغ عن غلطة في أكاديمية FMAA\nالمكان: ${id}\n${t.slice(0, 500)}\nالمشكلة: `))}">بلّغ عن غلطة</a>` : '';
 /* sprint: a day-by-day plan up to the exam day. Lessons first, then cases, entries and drills, mock exams near the end */
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, dayAt = (s, n) => { const d = new Date(s + 'T00:00'); d.setDate(d.getDate() + n); return d; }, gap = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 864e5);
 function sprint(sp) {
   const n = gap(sp.s, sp.e), O = sp.o.map(id => byId[id]), work = n - 1, ld = O.length ? Math.min(O.length, Math.max(1, Math.round(work * .6))) : 0, rd = work - ld, mk = Math.min(4, Math.max(1, Math.floor(rd / 2))), D = [];
-  for (let i = 0; i < ld; i++) D.push(O.slice(Math.round(i * O.length / ld), Math.round((i + 1) * O.length / ld)).map(l => ({ t: `درس ${l.t} و15 سؤال عليه`, h: '#l-' + l.id, l: l.id })).concat((i + 1) % 3 === 0 ? [{ t: 'راجع الأسئلة المستحقة و20 بطاقة', h: '#cards' }] : []));
+  for (let i = 0; i < ld; i++) D.push(O.slice(Math.round(i * O.length / ld), Math.round((i + 1) * O.length / ld)).map(l => ({ t: `الدرس ${lno(l.id)}: ${l.t}، ومراحل أسئلته`, h: '#l-' + l.id, l: l.id })).concat((i + 1) % 3 === 0 ? [{ t: 'راجع الأسئلة المستحقة و20 بطاقة', h: '#cards' }] : []));
   let c = 0, d = 0, j = 0; for (let i = 0; i < rd; i++) {
     const left = rd - 1 - i;
     if (left % 2 === 0 && left / 2 < mk) D.push([{ t: 'امتحان كامل 80 سؤال في ساعتين', h: '#exam' }, { t: 'اقرأ شرح كل سؤال غلط', h: '#practice' }]);
@@ -207,7 +222,7 @@ function ask(t, body, yes, fn) { const d = $('#dlg'); d.innerHTML = `<h2>${t}</h
 
 /* ---------- parts ---------- */
 const yl = v => v.map(([t, id]) => `<li><a href="https://www.youtube.com/${id.length > 11 ? 'playlist?list=' : 'watch?v='}${id}" target="_blank" rel="noopener" data-yt="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zm8 3v8l6-4z" fill-rule="evenodd"/></svg><span><bdi>${t}</bdi></span></a></li>`).join('');
-const lrow = l => `<a href="#l-${l.id}"><i class="pg ${S.done[l.id] ? 'y' : ''}">${S.done[l.id] ? '<svg viewBox="0 0 24 24"><path d="M9 20L2 13l3-3 4 4L19 4l3 3z"/></svg>' : PLAY}</i><span><b>${l.t}</b><small><bdi>${l.e}</bdi></small></span></a>`;
+const lrow = l => `<a href="#l-${l.id}"><i class="pg ${S.done[l.id] ? 'y' : ''}">${S.done[l.id] ? '<svg viewBox="0 0 24 24"><path d="M9 20L2 13l3-3 4 4L19 4l3 3z"/></svg>' : PLAY}</i><span><b><bdi>${lno(l.id)}</bdi> ${l.t}</b><small><bdi>${l.e}</bdi></small></span></a>`;
 const vgrid = v => SITE ? `<ul class="vg">${v.map(([t, id]) => `<li><a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener" data-yt="${id}"><span class="th"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" loading="lazy"><i>${PLAY}</i></span><bdi>${t}</bdi></a></li>`).join('')}</ul>` : `<ul class="yt">${yl(v)}</ul>`;
 const nextL = () => LES.find(l => !S.done[l.id]) || LES[0];
 const tutor = (id, ph) => SITE ? `<div class="ask"><h3>اسأل على واتساب</h3><label class="mut" for="${id}">${ph}</label><textarea id="${id}" rows="2"></textarea><div class="row" style="margin-top:8px"><a class="btn" id="${id}b" target="_blank" rel="noopener">ابعت السؤال لـ LedgerFlow</a></div></div>` : `<div class="ask" ${sample ? '' : 'hidden'}><h3>اسأل المدرس</h3><label class="mut" for="${id}">${ph}</label><textarea id="${id}" rows="2"></textarea><div class="row" style="margin-top:8px"><button id="${id}b">اسأل</button><small class="mut">الإجابة من Claude، وبتستهلك من رصيد حسابك.</small></div><div class="ans" id="${id}a" hidden></div></div>`;
@@ -259,18 +274,32 @@ const P = {
     $('#dy1').onclick = () => start(daily(), 'practice'); $('#dg').onclick = () => S.ses && S.ses.kind !== 'practice' && !S.ses.done ? ask('عندك اختبار مفتوح', 'لو بدأت تحديد المستوى، الاختبار المفتوح هيتمسح.', 'ابدأ', diagnose) : diagnose();
     if (du) $('#dr').onclick = () => start(shuf(due()).slice(0, 20).map(ent), 'practice');
   },
-  lessons(only) {
-    app.innerHTML = `<div class="w pad"><h1>الدروس</h1><p class="mut">كل درس: فيديو شرح، ملخص، معادلات، مثال محلول، وأسئلة.</p>${DOM.map(d => `<section class="sec" id="sec-${d.id}"><h2>${d.ar} <bdi>(${d.w}%)</bdi><small><bdi>${d.en}</bdi></small></h2><div class="ls">${LES.filter(l => l.id[0] === d.id).map(lrow).join('')}</div></section>`).join('')}</div>`;
-    if (only) $('#sec-' + only)?.scrollIntoView();
+  lessons() {
+    app.innerHTML = `<div class="w pad"><h1>الوحدات</h1><p style="max-width:64ch">المنهج 5 وحدات زي تقسيم الامتحان. في كل وحدة: دروس مرقمة، وكل درس شرح وبعده أسئلة على مراحل، وفي الآخر امتحان على الوحدة.</p><div class="un">${DOM.map(d => {
+      const L = LES.filter(l => l.id[0] === d.id), Q = ALL.filter(q => q.l[0] === d.id), k = okn(Q), b = S.ex.filter(e => e.u === d.id).map(e => Math.round(e.r / e.n * 100));
+      return `<a href="#s-${d.id}"><span class="no">${uno(d.id)}</span><span><b>${d.ar}</b><small><bdi>${d.en}</bdi></small><small>${d.w}% من الامتحان، ${L.length === 2 ? 'درسين' : L.length + ' دروس'}، ${Q.length} سؤال</small></span><span><span class="trk"><i style="width:${k / Q.length * 100}%"></i></span><small style="margin-top:6px">الدروس: خلصت ${L.filter(l => S.done[l.id]).length} من ${L.length}${b.length ? `، أحسن امتحان ${Math.max(...b)}%` : ''}</small></span></a>`; }).join('')}</div></div>`;
+  },
+  unit(id) {
+    const d = dom(id), n = uno(id), L = LES.filter(l => l.id[0] === id), Q = ALL.filter(q => q.l[0] === id), ex = S.ex.filter(e => e.u === id), best = ex.length ? Math.max(...ex.map(e => Math.round(e.r / e.n * 100))) : null, C = CASES.map((c, i) => [c, i]).filter(x => x[0].l[0] === id), V = SOLVE.filter(v => v.l[0] === id);
+    app.innerHTML = `<div class="w pad"><a href="#lessons">كل الوحدات</a><h1>الوحدة ${n}: ${d.ar}</h1><p class="mut"><bdi>${d.en}</bdi></p><p>${d.w}% من الامتحان، يعني حوالي ${Math.round(80 * d.w / 100)} سؤال من 80. جاوبت صح على ${okn(Q)} من ${Q.length} سؤال في الوحدة.</p><span class="trk" style="height:10px;max-width:420px"><i style="width:${okn(Q) / Q.length * 100}%"></i></span>
+    <h2 class="sec">1. الدروس</h2><ol class="lsn">${L.map(l => `<li><a href="#l-${l.id}"><span class="no"><bdi>${lno(l.id)}</bdi></span><span><b>${l.t}</b><small><bdi>${l.e}</bdi></small></span><span class="stp"><i class="${S.done[l.id] ? 'y' : ''}">الشرح${S.done[l.id] ? ' خلص' : ''}</i>${STG.map(s => { const q = stq(l.id, s[0]), k = okn(q); return q.length ? `<i class="${k === q.length ? 'y' : ''}">${s[1]} <bdi>${k}/${q.length}</bdi></i>` : ''; }).join('')}</span></a></li>`).join('')}</ol>
+    ${C.length || V.length || id === 'a' ? `<h2 class="sec">2. طبق على الوحدة كلها</h2><div class="ls">${C.map(([c, i]) => `<a href="#c-${i}"><span><b>حالة: ${c.t}</b><small>5 أسئلة${S.cs[i] != null ? `، أحسن نتيجة ${S.cs[i]} من 5` : ''}</small></span></a>`).join('')}${id === 'a' ? `<a href="#journal"><span><b>مدرب القيود</b><small>خلصت ${Object.keys(S.je).length} من ${JE.length}</small></span></a>` : ''}${V.map(vrow).join('')}</div>` : ''}
+    <h2 class="sec">${C.length || V.length || id === 'a' ? 3 : 2}. امتحان الوحدة</h2><p>20 سؤال في 30 دقيقة بنمط الامتحان، والشرح بعد التسليم. ${best != null ? `أحسن نتيجة ليك <b>${best}%</b> من ${ex.length === 1 ? 'محاولة واحدة' : ex.length + ' محاولات'}.` : ''} لو جبت 75% أو أكتر، انقل على الوحدة اللي بعدها.</p><button class="pri" id="ue">ابدأ امتحان الوحدة ${n}</button>
+    <div class="row" style="justify-content:space-between;margin-top:36px">${DOM[n - 2] ? `<a class="btn" href="#s-${DOM[n - 2].id}">الوحدة ${n - 1}</a>` : '<span></span>'}${DOM[n] ? `<a class="btn" href="#s-${DOM[n].id}">الوحدة ${n + 1}: ${DOM[n].ar}</a>` : '<a class="btn" href="#exam">الامتحان الكامل</a>'}</div></div>`;
+    $('#ue').onclick = () => { const f = () => start(exam(20, id), 'exam', 30, { u: id, from: 's-' + id }); S.ses && S.ses.kind !== 'practice' && !S.ses.done ? ask('عندك اختبار مفتوح', 'لو بدأت امتحان الوحدة، الاختبار المفتوح هيتمسح.', 'ابدأ', f) : f(); };
   },
   lesson(id) {
-    const l = byId[id], i = LES.indexOf(l), d = dom(id);
-    app.innerHTML = `<div class="w pad"><a href="#s-${d.id}">${d.ar}</a><h1>${l.t}</h1><p class="mut"><bdi>${l.e}</bdi></p>
-    <div class="les"><div><div id="pv"></div><h3>أهم النقاط</h3><ul>${l.k.map(x => `<li>${mth(x)}</li>`).join('')}</ul><h3>مثال محلول</h3><p>${mth(l.x)}</p><div class="trap"><h3>فخ الامتحان</h3><p>${mth(l.p)}</p></div></div>
-    <aside><h3 style="margin-top:0">المعادلات</h3><div class="fx">${l.f.map(f => `<div><small>${f[0]}</small>${f[1]}</div>`).join('')}</div><div class="row" style="margin-top:18px"><button class="pri" id="tr">حل 15 سؤال من ${BANK[id].length}</button><button id="dn">${S.done[id] ? 'الدرس خلص' : 'علّم إنه خلص'}</button></div>${SOLVE.some(v => v.l === id) ? `<h3>حل مسألة بالفيديو</h3><div class="ls" style="grid-template-columns:minmax(0,1fr)">${SOLVE.filter(v => v.l === id).map(vrow).join('')}</div>` : ''}<h3>${SITE ? 'محاضرات يوتيوب، بتشتغل هنا' : 'شروحات خارجية على يوتيوب'}</h3><ul class="yt">${yl(l.y)}</ul>${tutor('tl', 'مش فاهم حاجة في الدرس؟ اكتبها.')}</aside></div>
-    <div class="row" style="justify-content:space-between;margin-top:30px">${i ? `<a class="btn" href="#l-${LES[i - 1].id}">السابق: ${LES[i - 1].t}</a>` : '<span></span>'}${LES[i + 1] ? `<a class="btn" href="#l-${LES[i + 1].id}">التالي: ${LES[i + 1].t}</a>` : ''}</div></div>`;
+    const l = byId[id], i = LES.indexOf(l), d = dom(id), sv = SOLVE.filter(v => v.l === id), cs = CASES.map((c, k) => [c, k]).filter(x => x[0].l === id), ST = STG.filter(s => stq(id, s[0]).length), a = acc(id + '.'), nx = ST.findIndex(s => okn(stq(id, s[0])) < stq(id, s[0]).length);
+    app.innerHTML = `<div class="w pad"><a href="#s-${d.id}">الوحدة ${uno(id)}: ${d.ar}</a><h1><bdi>${lno(id)}</bdi> ${l.t}</h1><p class="mut"><bdi>${l.e}</bdi></p>
+    <ul class="sn"><li><a href="#" data-to="s1">1. اتفرج</a></li><li><a href="#" data-to="s2">2. افهم</a></li><li><a href="#" data-to="s3">3. حل على ${ST.length === 3 ? '3 مراحل' : 'مرحلتين'}</a></li></ul>
+    <div class="les"><div><h2 class="h2n" id="s1">1. اتفرج على الشرح</h2><div id="pv"></div><h2 class="sec h2n" id="s2">2. افهم وراجع</h2><h3>أهم النقاط</h3><ul>${l.k.map(x => `<li>${mth(x)}</li>`).join('')}</ul><h3>مثال محلول</h3><p>${mth(l.x)}</p><div class="trap"><h3>فخ الامتحان</h3><p>${mth(l.p)}</p></div></div>
+    <aside><h3 style="margin-top:0">المعادلات</h3><div class="fx">${l.f.map(f => `<div><small>${f[0]}</small>${f[1]}</div>`).join('')}</div>${sv.length ? `<h3>حل مسألة بالفيديو</h3><div class="ls" style="grid-template-columns:minmax(0,1fr)">${sv.map(vrow).join('')}</div>` : ''}<h3>${SITE ? 'محاضرات يوتيوب، بتشتغل هنا' : 'شروحات خارجية على يوتيوب'}</h3><ul class="yt">${yl(l.y)}</ul>${tutor('tl', 'مش فاهم حاجة في الدرس؟ اكتبها.')}</aside></div>
+    <h2 class="sec h2n" id="s3">3. حل الأسئلة بالترتيب</h2><p class="mut">كل مرحلة بتبدأ باللي لسه ماحلتوش واللي غلطت فيه.${a ? ` دقتك في الدرس ${a.p}%.` : ''}</p><div class="qs">${ST.map((s, k) => { const Q = stq(id, s[0]), n = okn(Q); return `<div><h3>المرحلة ${k + 1}: ${s[1]}</h3><p>${s[2]}</p><span class="trk"><i style="width:${n / Q.length * 100}%"></i></span><small class="mut">${n} صح من ${Q.length}${s[0] === 'x' && (gens(id).length || cs.length) ? '، ومعاهم مسائل أرقامها بتتغير' : ''}</small><button data-st="${s[0]}" class="${k === nx ? 'pri' : ''}">${n === Q.length ? 'راجعها تاني' : n ? 'كمل المرحلة' : 'ابدأ المرحلة'}</button></div>`; }).join('')}</div>
+    ${cs.length ? `<p style="margin-top:18px">حالات على الدرس: ${cs.map(([c, k]) => `<a href="#c-${k}">${c.t}</a>`).join('، ')}</p>` : ''}
+    <div class="row" style="justify-content:space-between;margin-top:30px">${i ? `<a class="btn" href="#l-${LES[i - 1].id}">السابق: <bdi>${lno(LES[i - 1].id)}</bdi></a>` : '<span></span>'}<button id="dn">${S.done[id] ? 'الدرس خلص' : 'علّم إنه خلص'}</button>${LES[i + 1] && LES[i + 1].id[0] === id[0] ? `<a class="btn" href="#l-${LES[i + 1].id}">التالي: <bdi>${lno(LES[i + 1].id)}</bdi> ${LES[i + 1].t}</a>` : `<a class="btn" href="#s-${d.id}">امتحان الوحدة ${uno(id)}</a>`}</div></div>`;
     player = new Player($('#pv'), l);
-    $('#tr').onclick = () => start(shuf(ALL.filter(q => q.l === id)).sort((x, y) => (S.q[x.id]?.[2] || 0) - (S.q[y.id]?.[2] || 0)).slice(0, 15).map(ent), 'practice');
+    app.querySelectorAll('[data-to]').forEach(b => b.onclick = e => { e.preventDefault(); $('#' + b.dataset.to).scrollIntoView({ block: 'start' }); });
+    app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => train(id, b.dataset.st));
     $('#dn').onclick = e => { if (S.done[id]) delete S.done[id]; else S.done[id] = Date.now(); save(); e.target.textContent = S.done[id] ? 'الدرس خلص' : 'علّم إنه خلص'; };
     wireTutor('tl', () => l.e + '\n' + l.v.map(s => s[0]).join('\n') + '\n' + l.f.map(f => f.join(': ')).join('\n'));
   },
@@ -374,31 +403,31 @@ const P = {
   practice() {
     const sr = ALL.filter(q => S.star[q.id]).length, w = wk().length, u = due().length, wt = waiting();
     app.innerHTML = `<div class="w pad"><h1>التدريب</h1><p class="mut">اختار، وهتشوف الشرح بعد كل إجابة. من الكيبورد: 1 إلى 4 للاختيار وEnter للتالي.</p><div style="max-width:760px">
-    <fieldset><legend>نوع الأسئلة</legend><div class="pick">${[['new', 'اللي لسه ماحلتوش الأول'], ['due', `المراجعة المستحقة (${u})`], ['wrong', `كل أخطائي (${w})`], ['star', `المحفوظة (${sr})`], ['num', 'مسائل بأرقام جديدة كل مرة']].map((x, i) => `<label><input type="radio" name="m" value="${x[0]}" ${i ? '' : 'checked'} ${x[0] === 'wrong' && !w || x[0] === 'due' && !u || x[0] === 'star' && !sr ? 'disabled' : ''}>${x[1]}</label>`).join('')}</div><p class="mut" style="margin-top:10px">السؤال اللي تغلط فيه يرجع بعد يوم، وبعدها 3 أيام، وبعدها أسبوع.${wt ? ` مستني ميعاده: ${wt}.` : ''}</p></fieldset>
-    <fieldset><legend>الأقسام</legend><div class="pick">${DOM.map(d => `<label><input type="checkbox" name="d" value="${d.id}" checked>${d.ar}</label>`).join('')}</div></fieldset>
-    <fieldset><legend><label for="ls">درس محدد (اختياري)</label></legend><div class="fld"><select id="ls"><option value="">كل دروس الأقسام المختارة</option>${LES.map(l => `<option value="${l.id}">${l.t} (${BANK[l.id].length})</option>`).join('')}</select></div></fieldset>
+    <fieldset><legend>نوع الأسئلة</legend><div class="pick">${[['new', 'اللي لسه ماحلتوش الأول'], ['due', `المراجعة المستحقة (${u})`], ['wrong', `كل أخطائي (${w})`], ['star', `المحفوظة (${sr})`], ['xs', 'نمط الامتحان بس'], ['num', 'مسائل بأرقام جديدة كل مرة']].map((x, i) => `<label><input type="radio" name="m" value="${x[0]}" ${i ? '' : 'checked'} ${x[0] === 'wrong' && !w || x[0] === 'due' && !u || x[0] === 'star' && !sr ? 'disabled' : ''}>${x[1]}</label>`).join('')}</div><p class="mut" style="margin-top:10px">السؤال اللي تغلط فيه يرجع بعد يوم، وبعدها 3 أيام، وبعدها أسبوع.${wt ? ` مستني ميعاده: ${wt}.` : ''}</p></fieldset>
+    <fieldset><legend>الوحدات</legend><div class="pick">${DOM.map(d => `<label><input type="checkbox" name="d" value="${d.id}" checked>${uno(d.id)}. ${d.ar}</label>`).join('')}</div></fieldset>
+    <fieldset><legend><label for="ls">درس محدد (اختياري)</label></legend><div class="fld"><select id="ls"><option value="">كل دروس الوحدات المختارة</option>${DOM.map(d => `<optgroup label="الوحدة ${uno(d.id)}: ${d.ar}">${LES.filter(l => l.id[0] === d.id).map(l => `<option value="${l.id}">${lno(l.id)} ${l.t} (${BANK[l.id].length})</option>`).join('')}</optgroup>`).join('')}</select></div></fieldset>
     <fieldset><legend>العدد</legend><div class="pick">${[5, 10, 20, 40].map(n => `<label><input type="radio" name="n" value="${n}" ${n === 10 ? 'checked' : ''}>${n}</label>`).join('')}</div></fieldset>
     <div class="row"><button class="pri" id="go">ابدأ التدريب</button>${langBtn()}</div><p id="er" role="alert" style="margin-top:12px"></p></div></div>`;
     wireLang(); $('#go').onclick = () => {
       const v = n => [...document.querySelectorAll(`[name=${n}]:checked`)].map(x => x.value), m = v('m')[0], ls = $('#ls').value, d = ls ? [ls[0]] : v('d'), n = +v('n')[0]; let q;
       if (m === 'num') { const g = GEN.map(f => [f, f()[0]]).filter(x => ls ? x[1] === ls : d.includes(x[1][0])); q = g.length ? Array.from({ length: n }, (_, i) => makeG(g[i % g.length][0])) : []; q = shuf(q); }
-      else q = shuf((m === 'wrong' ? wk() : m === 'due' ? due() : m === 'star' ? ALL.filter(q => S.star[q.id]) : ALL).filter(x => ls ? x.l === ls : d.includes(x.l[0]))).sort((a, b) => m === 'new' ? (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0) : 0).slice(0, n).map(ent);
+      else q = shuf((m === 'wrong' ? wk() : m === 'due' ? due() : m === 'star' ? ALL.filter(q => S.star[q.id]) : m === 'xs' ? ALL.filter(q => XS[q.id]) : ALL).filter(x => ls ? x.l === ls : d.includes(x.l[0]))).sort((a, b) => m === 'new' || m === 'xs' ? (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0) : 0).slice(0, n).map(ent);
       if (!q.length) return $('#er').textContent = d.length ? (m === 'num' ? 'الاختيار ده مافيهوش مسائل أرقام. اختار قسم أو درس تاني.' : 'مفيش أسئلة بالاختيار ده.') : 'اختار قسم واحد على الأقل.';
       start(q, 'practice');
     };
   },
   exam() {
     const live = S.ses && S.ses.kind !== 'practice' && !S.ses.done;
-    app.innerHTML = `<div class="w pad"><h1>امتحان المحاكاة</h1><p>بنفس أوزان الأقسام الرسمية. مفيش شرح لحد ما تسلم. البنك ${ALL.length} سؤال، وفوقهم ${GEN.length} قالب مسائل أرقامها بتتغير. الامتحان بيختار الأسئلة اللي ماشفتهاش الأول، ومعظمه أسئلة تطبيق مش تصنيف.</p><p class="row">لغة الأسئلة دلوقتي: <b>${S.lang === 'ar' ? 'العربي' : 'الإنجليزي'}</b> ${langBtn()}</p>${live ? '<p><a class="btn pri" href="#session">كمل الاختبار المفتوح</a></p>' : ''}
-    <div class="exs"><div><h2>كامل</h2><p>80 سؤال في 120 دقيقة، زي الحقيقي.</p><button class="pri" data-x="80,120">ابدأ الكامل</button></div><div><h2>مصغر</h2><p>20 سؤال في 30 دقيقة، كل الأقسام.</p><button data-x="20,30">ابدأ المصغر</button></div><div><h2>قسم واحد</h2><p>12 سؤال في 18 دقيقة.</p><div class="fld"><select id="xd" aria-label="القسم">${DOM.map(d => `<option value="${d.id}">${d.ar}</option>`).join('')}</select><button data-x="12,18,1">ابدأ القسم</button></div></div></div>
-    ${S.ex.length ? `<h2 class="sec">محاولاتك</h2><table class="tb"><tr><th>التاريخ</th><th>النوع</th><th>النتيجة</th></tr>${S.ex.slice().reverse().map(e => `<tr><td>${new Date(e.t).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}</td><td>${e.n} سؤال</td><td><b>${Math.round(e.r / e.n * 100)}%</b> (${e.r})</td></tr>`).join('')}</table>` : ''}</div>`;
-    wireLang(); app.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const [n, m, d] = b.dataset.x.split(','), f = () => start(exam(+n, d && $('#xd').value), 'exam', +m); live ? ask('عندك امتحان مفتوح', 'لو بدأت واحد جديد، القديم هيتمسح.', 'ابدأ الجديد', f) : f(); });
+    app.innerHTML = `<div class="w pad"><h1>امتحان المحاكاة</h1><p>بنفس أوزان الأقسام الرسمية. مفيش شرح لحد ما تسلم. البنك ${ALL.length} سؤال، وفوقهم ${GEN.length} قالب مسائل أرقامها بتتغير. الامتحان بيختار الأسئلة اللي ماشفتهاش الأول، وبيبدأ بأسئلة نمط الامتحان، ومعاها أسئلة على جداول بيانات.</p><p class="row">لغة الأسئلة دلوقتي: <b>${S.lang === 'ar' ? 'العربي' : 'الإنجليزي'}</b> ${langBtn()}</p>${live ? '<p><a class="btn pri" href="#session">كمل الاختبار المفتوح</a></p>' : ''}
+    <div class="exs"><div><h2>كامل</h2><p>80 سؤال في 120 دقيقة، زي الحقيقي.</p><button class="pri" data-x="80,120">ابدأ الكامل</button></div><div><h2>مصغر</h2><p>20 سؤال في 30 دقيقة، كل الأقسام.</p><button data-x="20,30">ابدأ المصغر</button></div><div><h2>وحدة واحدة</h2><p>20 سؤال في 30 دقيقة.</p><div class="fld"><select id="xd" aria-label="الوحدة">${DOM.map(d => `<option value="${d.id}">${uno(d.id)}. ${d.ar}</option>`).join('')}</select><button data-x="20,30,1">ابدأ الوحدة</button></div></div></div>
+    ${S.ex.length ? `<h2 class="sec">محاولاتك</h2><table class="tb"><tr><th>التاريخ</th><th>النوع</th><th>النتيجة</th></tr>${S.ex.slice().reverse().map(e => `<tr><td>${new Date(e.t).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}</td><td>${e.n} سؤال${e.u ? `، الوحدة ${uno(e.u)}` : ''}</td><td><b>${Math.round(e.r / e.n * 100)}%</b> (${e.r})</td></tr>`).join('')}</table>` : ''}</div>`;
+    wireLang(); app.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const [n, m, d] = b.dataset.x.split(','), u = d && $('#xd').value, f = () => start(exam(+n, u), 'exam', +m, u ? { u, from: 's-' + u } : {}); live ? ask('عندك امتحان مفتوح', 'لو بدأت واحد جديد، القديم هيتمسح.', 'ابدأ الجديد', f) : f(); });
   },
   session() {
     const s = S.ses; if (!s) { location.hash = 'practice'; return; } if (s.done) return P.result();
     const e = s.qs[s.i], q = view(e), a = s.ans[s.i], ex = s.kind !== 'practice', shown = !ex && a != null, left = s.qs.length - Object.keys(s.ans).length;
     app.innerHTML = `<div class="w pad"><div class="q"><div class="bar"><b>سؤال ${s.i + 1} من ${s.qs.length}</b>${ex ? '<span class="clk" id="clk" role="timer"></span>' : `<span class="mut">${byId[q.l].t}</span>`}<span style="flex:1"></span><button id="cb" aria-expanded="${calcOn}">آلة حاسبة</button>${langBtn()}${ex ? `<button id="fl" aria-pressed="${!!s.flag[s.i]}">${s.flag[s.i] ? 'شيل العلامة' : 'علّم للمراجعة'}</button>` : ''}${e.id ? `<button id="sv" aria-pressed="${!!S.star[e.id]}">${S.star[e.id] ? 'محفوظ' : 'احفظه'}</button>` : ''}<button id="fin">${ex ? 'سلم' : 'إنهاء'}</button></div>
-    <div class="ca" id="ca" hidden></div><p class="stem ${q.ar ? 'ar' : 'en'}">${txt(q, q.stem)}</p><div class="op ${q.ar ? 'ar' : ''}">${e.o.map((o, k) => `<button data-k="${k}" ${shown ? 'disabled' : ''} class="${shown ? (o === 0 ? 'r' : k === a ? 'x' : '') : k === a ? 's' : ''}"><i>${(q.ar ? 'أبجد' : 'ABCD')[k]}</i><span>${txt(q, q.opts[o])}</span></button>${shown && o && q.no[o - 1] ? `<p class="nt ${k === a ? 'pk' : ''}">${mth(q.no[o - 1])}</p>` : ''}`).join('')}</div>
+    <div class="ca" id="ca" hidden></div><p class="stem ${q.ar ? 'ar' : 'en'}">${txt(q, q.stem)}</p>${q.tb ? table(q.tb, q.ar) : ''}<div class="op ${q.ar ? 'ar' : ''}">${e.o.map((o, k) => `<button data-k="${k}" ${shown ? 'disabled' : ''} class="${shown ? (o === 0 ? 'r' : k === a ? 'x' : '') : k === a ? 's' : ''}"><i>${(q.ar ? 'أبجد' : 'ABCD')[k]}</i><span>${txt(q, q.opts[o])}</span></button>${shown && o && q.no[o - 1] ? `<p class="nt ${k === a ? 'pk' : ''}">${mth(q.no[o - 1])}</p>` : ''}`).join('')}</div>
     ${shown ? `<div class="why"><b class="${correct(s, s.i) ? 'o' : 'n'}">${correct(s, s.i) ? 'صح.' : 'غلط.'}</b> ${mth(q.why)} <a href="#l-${q.l}">راجع الدرس</a>${rep('سؤال ' + (e.id || 'أرقام متغيرة'), q.stem + '\nالإجابة: ' + q.opts[0])}</div>${tutor('tq', 'لسه مش واضحة؟ اسأل.')}` : ''}
     <div class="row" style="justify-content:space-between;margin-top:20px"><button id="pv" ${s.i ? '' : 'disabled'}>السابق</button><button id="nx" class="${ex ? '' : 'pri'}" ${s.i === s.qs.length - 1 && ex ? 'disabled' : ''}>${s.i === s.qs.length - 1 && !ex ? 'النتيجة' : 'التالي'}</button></div>
     ${ex ? `<div class="mp">${s.qs.map((_, i) => `<button data-j="${i}" aria-label="سؤال ${i + 1}" class="${s.ans[i] != null ? 'a' : ''} ${s.flag[i] ? 'f' : ''} ${i === s.i ? 'now' : ''}">${i + 1}</button>`).join('')}</div>` : ''}</div></div>`;
@@ -408,7 +437,7 @@ const P = {
     app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => go(+b.dataset.j));
     if ($('#sv')) $('#sv').onclick = b => { S.star[e.id] ? S.star[e.id] = 0 : S.star[e.id] = 1; save(); b.target.textContent = S.star[e.id] ? 'محفوظ' : 'احفظه'; b.target.setAttribute('aria-pressed', !!S.star[e.id]); };
     $('#pv').onclick = () => go(s.i - 1); $('#nx').onclick = () => s.i === s.qs.length - 1 ? (spent(), finish()) : go(s.i + 1);
-    $('#fin').onclick = () => ex ? ask('تسلم الامتحان؟', left ? `لسه ${left} سؤال من غير إجابة، وهيتحسبوا غلط.` : 'جاوبت كل الأسئلة.', 'سلم', () => { spent(); finish(); }) : Object.keys(s.ans).length ? finish() : (S.ses = null, save(), location.hash = 'practice');
+    $('#fin').onclick = () => ex ? ask('تسلم الامتحان؟', left ? `لسه ${left} سؤال من غير إجابة، وهيتحسبوا غلط.` : 'جاوبت كل الأسئلة.', 'سلم', () => { spent(); finish(); }) : Object.keys(s.ans).length ? finish() : (S.ses = null, save(), location.hash = s.from || 'practice');
     if (ex) { $('#fl').onclick = () => { s.flag[s.i] ? delete s.flag[s.i] : s.flag[s.i] = 1; save(); P.session(); }; tick(); }
     else if (shown) wireTutor('tq', () => q.stem + '\nOptions: ' + q.opts.join(' | ') + '\nCorrect: ' + q.opts[0] + '\nReason: ' + q.why);
   },
@@ -416,10 +445,10 @@ const P = {
     const s = S.ses, ex = s.kind !== 'practice', dgx = s.kind === 'diag', idx = s.qs.map((_, i) => i).filter(i => ex || s.ans[i] != null), r = idx.filter(i => correct(s, i)).length, p = Math.round(r / idx.length * 100);
     const by = DOM.map(d => { const k = idx.filter(i => getQ(s.qs[i]).l[0] === d.id); return [d, k.length, k.filter(i => correct(s, i)).length]; }).filter(x => x[1]);
     const lo = by.slice().sort((a, b) => a[2] / a[1] - b[2] / b[1])[0];
-    app.innerHTML = `<div class="w pad"><div class="les" style="margin:0"><div><h1>${dgx ? 'مستواك الحالي' : ex ? 'نتيجة الامتحان' : 'نتيجة التدريب'}</h1><div class="score"><bdi>${p}%</bdi></div><p>${r} صح من ${idx.length}. ${dgx ? 'سؤالين لكل درس بيدوا فكرة سريعة مش حكم نهائي. مستواك هيتحدث مع كل تدريب.' : ex ? 'النجاح الحقيقي 200 من 300 بدرجة معدلة، وIMA مابتنشرش معادلة التحويل. استهدف 75% هنا أو أكتر.' : ''}</p><div class="row">${idx.some(i => !correct(s, i)) ? '<button class="pri" id="ag">أعد الأسئلة الغلط</button>' : ''}<a class="btn" href="#${ex ? 'exam' : 'practice'}">${ex ? 'امتحان جديد' : 'تدريب جديد'}</a></div></div>
+    app.innerHTML = `<div class="w pad"><div class="les" style="margin:0"><div><h1>${dgx ? 'مستواك الحالي' : ex ? 'نتيجة الامتحان' : 'نتيجة التدريب'}</h1><div class="score"><bdi>${p}%</bdi></div><p>${r} صح من ${idx.length}. ${dgx ? 'سؤالين لكل درس بيدوا فكرة سريعة مش حكم نهائي. مستواك هيتحدث مع كل تدريب.' : ex ? 'النجاح الحقيقي 200 من 300 بدرجة معدلة، وIMA مابتنشرش معادلة التحويل. استهدف 75% هنا أو أكتر.' : ''}</p><div class="row">${idx.some(i => !correct(s, i)) ? '<button class="pri" id="ag">أعد الأسئلة الغلط</button>' : ''}${s.from ? `<a class="btn" href="#${s.from}">${s.u ? 'ارجع للوحدة' : 'ارجع للدرس'}</a>` : `<a class="btn" href="#${ex ? 'exam' : 'practice'}">${ex ? 'امتحان جديد' : 'تدريب جديد'}</a>`}</div></div>
     <div><h3 style="margin-top:0">حسب القسم</h3>${by.map(([d, n, k]) => `<div style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><span>${d.ar}</span><b>${k} من ${n}</b></div><span class="trk"><i style="width:${k / n * 100}%"></i></span></div>`).join('')}${lo && lo[2] < lo[1] ? `<p><a href="#s-${lo[0].id}">راجع دروس: ${lo[0].ar}</a></p>` : ''}</div></div>
     ${dgx ? `<h2 class="sec">ابدأ بالدروس دي</h2><div class="ls">${LES.filter(l => S.diag.r[l.id] < 2).sort((a, b) => S.diag.r[a.id] - S.diag.r[b.id]).slice(0, 8).map(l => lrow(l).replace('</small>', `، ${S.diag.r[l.id]} من 2</small>`)).join('') || '<p>جاوبت صح في كل الدروس. ادخل على امتحان كامل.</p>'}</div>` : ''}${ex && s.tm ? (() => { const T = Object.entries(s.tm).filter(x => s.ans[x[0]] != null), av = T.length ? sum(T.map(x => x[1])) / T.length : 0; return T.length > 4 ? `<h2 class="sec">وقتك</h2><p>متوسط السؤال ${Math.round(av)} ثانية. ${dgx ? '' : `المتاح في الامتحان 90 ثانية. ${av > 90 ? 'محتاج تسرع: سيب السؤال الصعب بعلامة وارجع له.' : 'وقتك مناسب.'} `}أبطأ الأسئلة: ${T.sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => `رقم ${+x[0] + 1} (${Math.round(x[1])} ثانية)`).join('، ')}.</p>` : ''; })() : ''}
-    <div class="row sec" style="justify-content:space-between"><h2>مراجعة الأسئلة</h2>${langBtn()}</div>${idx.map(i => { const e = s.qs[i], q = view(e), ok = correct(s, i), en = q.ar ? '' : 'en'; return `<div style="padding:16px 0;border-bottom:1px solid var(--line)"><p class="${en}" style="margin-bottom:6px">${i + 1}. ${txt(q, q.stem)}</p>${ok ? '' : `<p class="${en}" style="margin:0;color:var(--no)">${s.ans[i] == null ? (q.ar ? 'من غير إجابة' : 'No answer') : (q.ar ? 'إجابتك: ' : 'Your answer: ') + txt(q, q.opts[e.o[s.ans[i]]])}</p>${s.ans[i] != null && q.no[e.o[s.ans[i]] - 1] ? `<p class="nt pk" style="margin:2px 0 6px">${mth(q.no[e.o[s.ans[i]] - 1])}</p>` : ''}`}<p class="${en}" style="margin:0 0 4px;color:var(--ok)">${q.ar ? 'الصحيح: ' : 'Correct: '}${txt(q, q.opts[0])}</p><p style="margin:0">${mth(q.why)} <a href="#l-${q.l}">الدرس</a>${rep('سؤال ' + (e.id || 'أرقام متغيرة'), q.stem + '\nالإجابة: ' + q.opts[0])}</p></div>`; }).join('')}</div>`;
+    <div class="row sec" style="justify-content:space-between"><h2>مراجعة الأسئلة</h2>${langBtn()}</div>${idx.map(i => { const e = s.qs[i], q = view(e), ok = correct(s, i), en = q.ar ? '' : 'en'; return `<div style="padding:16px 0;border-bottom:1px solid var(--line)"><p class="${en}" style="margin-bottom:6px">${i + 1}. ${txt(q, q.stem)}</p>${q.tb ? `<details><summary>شوف البيانات</summary>${table(q.tb, q.ar)}</details>` : ''}${ok ? '' : `<p class="${en}" style="margin:0;color:var(--no)">${s.ans[i] == null ? (q.ar ? 'من غير إجابة' : 'No answer') : (q.ar ? 'إجابتك: ' : 'Your answer: ') + txt(q, q.opts[e.o[s.ans[i]]])}</p>${s.ans[i] != null && q.no[e.o[s.ans[i]] - 1] ? `<p class="nt pk" style="margin:2px 0 6px">${mth(q.no[e.o[s.ans[i]] - 1])}</p>` : ''}`}<p class="${en}" style="margin:0 0 4px;color:var(--ok)">${q.ar ? 'الصحيح: ' : 'Correct: '}${txt(q, q.opts[0])}</p><p style="margin:0">${mth(q.why)} <a href="#l-${q.l}">الدرس</a>${rep('سؤال ' + (e.id || 'أرقام متغيرة'), q.stem + '\nالإجابة: ' + q.opts[0])}</p></div>`; }).join('')}</div>`;
     wireLang(); const b = $('#ag'); if (b) b.onclick = () => start(shuf(idx.filter(i => !correct(s, i)).map(i => s.qs[i])).map(ent), 'practice');
   },
   cards() {
@@ -475,7 +504,7 @@ const P = {
 };
 let lab = null, cur = '';
 function finish() { const s = S.ses; if (!s || s.done) return; s.done = true; const n = s.qs.length; if (s.kind === 'diag') { const r = {}; LES.forEach(l => r[l.id] = 0); s.qs.forEach((e, i) => { const k = correct(s, i); if (s.ans[i] != null) mark(e, k); if (k) r[e.id.split('.')[0]]++; }); S.diag = { t: Date.now(), r }; }
-  if (s.kind === 'exam') { s.qs.forEach((e, i) => mark(e, correct(s, i))); S.ex.push({ t: Date.now(), n, r: s.qs.filter((_, i) => correct(s, i)).length }); } save(); $('#dlg').open && $('#dlg').close(); location.hash === '#session' ? route() : location.hash = 'session'; }
+  if (s.kind === 'exam') { s.qs.forEach((e, i) => mark(e, correct(s, i))); S.ex.push({ t: Date.now(), ...(s.u ? { u: s.u } : {}), n, r: s.qs.filter((_, i) => correct(s, i)).length }); } save(); $('#dlg').open && $('#dlg').close(); location.hash === '#session' ? route() : location.hash = 'session'; }
 function tick() { const s = S.ses, c = $('#clk'); if (!s || s.done || s.kind === 'practice') return; const L = Math.max(0, Math.round((s.end - Date.now()) / 1000)); if (!L && cur === 'session') return finish(); if (c) { c.textContent = `${Math.floor(L / 3600)}:${String(Math.floor(L / 60) % 60).padStart(2, '0')}:${String(L % 60).padStart(2, '0')}`; c.classList.toggle('low', L < 300); } }
 setInterval(tick, 1000);
 let navOn = 'home';
@@ -483,10 +512,10 @@ function nav() { $('#nav').innerHTML = NAV.filter(n => n[0] !== 'students' || ow
 function route() {
   player?.hush(); if (player) player.on = false; player = null; lab = null;
   const h = location.hash.slice(1), m = h.match(/^(l|s|v|c)-(\w+)$/);
-  cur = m ? (m[1] === 'v' ? 'videos' : m[1] === 'c' ? 'cases' : 'lessons') : P[h] && !['lesson', 'result', 'solve'].includes(h) ? h : 'home'; navOn = cur === 'sprint' ? 'plan' : cur === 'session' ? (S.ses && S.ses.kind !== 'practice' ? 'exam' : 'practice') : cur;
+  cur = m ? (m[1] === 'v' ? 'videos' : m[1] === 'c' ? 'cases' : 'lessons') : P[h] && !['lesson', 'result', 'solve', 'unit'].includes(h) ? h : 'home'; navOn = cur === 'sprint' ? 'plan' : cur === 'session' ? (S.ses && S.ses.kind !== 'practice' ? 'exam' : 'practice') : cur;
   nav();
   scrollTo(0, 0);
-  if (m && m[1] === 'l' && byId[m[2]]) P.lesson(m[2]); else if (m && m[1] === 'v' && SOLVE.some(v => v.id === m[2])) P.solve(m[2]); else if (m && m[1] === 'v') P.videos(); else if (m && m[1] === 'c') P.cases(CASES[m[2]] ? +m[2] : null); else if (m) P.lessons(m[2]); else P[cur]();
+  if (m && m[1] === 'l' && byId[m[2]]) P.lesson(m[2]); else if (m && m[1] === 'v' && SOLVE.some(v => v.id === m[2])) P.solve(m[2]); else if (m && m[1] === 'v') P.videos(); else if (m && m[1] === 'c') P.cases(CASES[m[2]] ? +m[2] : null); else if (m && dom(m[2])) P.unit(dom(m[2]).id); else if (m) P.lessons(); else P[cur]();
   const a = $('nav [aria-current]'), nv = $('#nav'); if (a && nv.scrollWidth > nv.clientWidth) nv.scrollLeft += a.getBoundingClientRect().left - nv.getBoundingClientRect().left - 60;
 }
 if (SITE) document.addEventListener('click', e => {
