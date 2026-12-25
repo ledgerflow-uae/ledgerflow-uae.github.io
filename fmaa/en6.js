@@ -247,6 +247,7 @@ const GWT = [['الفرق ÷ المبيعات الفعلية', 'Difference ÷ ac
   CARDS.forEach((c, i) => c[1] = CEN[i]); JE.forEach((j, i) => j[5] = JEN[i]); GWEN.forEach((g, i) => GWHY[i] = g);
   if (typeof EN8 !== 'undefined') for (const l in EN8) WEN[l].push(...EN8[l]);
   if (typeof EN9 !== 'undefined') for (const l in EN9) WEN[l].push(...EN9[l]);
+  if (typeof EN10 !== 'undefined') for (const l in EN10) WEN[l].push(...EN10[l]);
   for (const { id } of LES) { let k = 0; BANK[id].forEach((q, i) => { if (DRILL[id + '.' + i]) { const s = o => `${o}: ${DEN[o]}`; q[5] = s(q[1]); q[6] = q.slice(2, 5).map(s); } else { const [w, ...n] = WEN[id][k++]; q[5] = w; q[6] = n; } }); }
   if (typeof FX !== 'undefined') for (const id in FX) { const [l, i] = id.split('.'), q = BANK[l][+i], f = FX[id]; if (f.ewhy) q[5] = f.ewhy; if (f.eno) f.eno.forEach((x, k) => { if (x) q[6][k] = x; }); }
   GEN.forEach((f, i) => GEN[i] = () => { const g = f(); g[6] = GWT.reduce((s, [a, b]) => s.split(a).join(b), g[6]); return g; });

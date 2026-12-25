@@ -5,7 +5,7 @@ const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 
 const byId = Object.fromEntries(LES.map(l => [l.id, l])), dom = id => DOM.find(d => d.id === id[0]);
 /* SITE: the copy that runs on ledgerflow-uae.github.io, where embeds, printing, downloads and installing are allowed */
 const SITE = !!window.LF_SITE, BASE = window.LF_BASE || '', WA = 'https://wa.me/971565625029?text=';
-const NAV = [['home', 'Home', []], ['lessons', 'Units', [['lessons', 'Units and lessons'], ['videos', 'Video library']]], ['practice', 'Practice', [['practice', 'Free practice'], ['cases', 'Case studies'], ['journal', 'Journal entries'], ['cards', 'Flash cards']]], ['exam', 'Exam', []], ['sheet', 'Reference', [['sum', 'Unit summary'], ['sheet', 'Formulas'], ['lab', 'Lab'], ['search', 'Search']]], ['level', 'My level', [['level', 'Level and progress'], ['los', 'Road to 100'], ['cert', 'Completion certificate'], ['plan', 'Weekly'], ['sprint', 'Day by day'], ['students', 'Students']]]];
+const NAV = [['home', 'Home', []], ['lessons', 'Units', [['lessons', 'Units and lessons'], ['videos', 'Video library']]], ['practice', 'Practice', [['practice', 'Free practice'], ['errors', 'My mistakes'], ['cases', 'Case studies'], ['journal', 'Journal entries'], ['cards', 'Flash cards']]], ['exam', 'Exam', []], ['sheet', 'Reference', [['sum', 'Unit summary'], ['sheet', 'Formulas'], ['lab', 'Lab'], ['search', 'Search']]], ['level', 'My level', [['level', 'Level and progress'], ['los', 'Road to 100'], ['cert', 'Completion certificate'], ['plan', 'Weekly'], ['sprint', 'Day by day'], ['students', 'Students']]]];
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sum = a => a.reduce((x, y) => x + y, 0), fmt = n => Math.round(n).toLocaleString('en-US');
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -15,11 +15,11 @@ const NUM = '[(√$]*\\d[\\d,.]*[)%]*', OPD = `(?:<b>${NUM}</b>|${NUM})`, MATH =
 const mth = s => s.replace(MATH, x => { const t = x.match(/[.,]$/) ? x.slice(-1) : ''; return `<bdi dir="ltr">${t ? x.slice(0, -1) : x}</bdi>${t}`; });
 /* ---------- saved state ---------- */
 const LANG = document.documentElement.lang === 'en' ? 'en' : 'ar', DL = LANG === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn';
-const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, park: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, sp: null, diag: null, lv: {}, mute: 0, rate: 1 };
+const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, park: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, sp: null, diag: null, lv: {}, ml: [], mute: 0, rate: 1 };
 let S = { ...blank };
 try { S = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let owner = false, remote = null, rt = 0, synced = '';
-const packed = () => JSON.stringify({ done: S.done, q: S.q, cards: S.cards, ex: S.ex, date: S.date, hrs: S.hrs, name: S.name, stu: S.stu, sd: S.sd, star: S.star, days: S.days, je: S.je, cs: S.cs, sp: S.sp, diag: S.diag, lv: S.lv });
+const packed = () => JSON.stringify({ done: S.done, q: S.q, cards: S.cards, ex: S.ex, date: S.date, hrs: S.hrs, name: S.name, stu: S.stu, sd: S.sd, star: S.star, days: S.days, je: S.je, cs: S.cs, sp: S.sp, diag: S.diag, lv: S.lv, ml: S.ml });
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
   if (remote) { clearTimeout(rt); rt = setTimeout(push, 2500); }
@@ -34,6 +34,7 @@ function merge(o) {
   for (const k in o.q || {}) if (!S.q[k] || o.q[k][2] > S.q[k][2]) S.q[k] = o.q[k];
   for (const k in o.cards || {}) S.cards[k] = Math.max(S.cards[k] || 0, o.cards[k]);
   const seen = new Set(S.ex.map(e => e.t)); S.ex = S.ex.concat((o.ex || []).filter(e => !seen.has(e.t))).sort((a, b) => a.t - b.t).slice(-40);
+  S.ml = [...new Map([...(o.ml || []), ...(S.ml || [])].map(m => [m[0] + m[3], m])).values()].sort((a, b) => a[3] - b[3]).slice(-300);
   if (!S.date) { S.date = o.date || ''; S.hrs = o.hrs || S.hrs; }
 }
 (async () => {
@@ -173,6 +174,20 @@ function mark(e, ok) { clearTimeout(lvT); lvT = setTimeout(() => { const L = lev
   const day = n => { const d = today(); d.setDate(d.getDate() + n); return d.getTime(); };
   if (!ok) { r[4] = 0; r[5] = day(1); } else if (r[5] && r[5] <= Date.now()) { r[4]++; r[5] = r[4] === 1 ? day(3) : r[4] === 2 ? day(7) : 0; }
   S.q[e.id] = r; }
+/* mistake log, newest last: [question id, option picked (1-3), seconds, time]. Final exam questions are F<exam>.<n> */
+function slip(s, i, t) { const e = s.qs[i], k = s.ans[i] == null ? 0 : e.o[s.ans[i]]; if (!k || e.g || e.c) return; S.ml = [...(S.ml || []), [e.id || `F${e.f[0]}.${e.f[1]}`, k, Math.round(t || 0), Date.now()]].slice(-300); }
+const slipE = id => id[0] === 'F' ? { f: id.slice(1).split('.').map(Number) } : { id };
+/* c: numbers to work out, d: naming a term, i: an idea or a situation */
+const kindOf = e => { if (DRILL[e.id]) return 'd'; const q = getQ(e); return (q.stem.match(/\d[\d,.]*/g) || []).length >= 2 && /\d/.test(q.opts[0]) ? 'c' : 'i'; };
+const causeOf = m => { const k = kindOf(slipE(m[0])); return m[2] && m[2] < (k === 'c' ? 20 : 7) ? 'r' : k; };
+const CAU = { r: ['Rushing', 'You answered faster than the question needs. Read its last line twice before you choose.'], c: ['A formula or a calculation step', 'Write the formula on paper first, then put in the numbers. Review the formula sheet.'], d: ['Mixing up two terms', 'Compare the two terms side by side. What fact makes you choose one and not the other?'], i: ['The idea is not clear yet', 'Go back to the lesson video first, then answer the questions on that outcome.'] };
+/* the lesson that teaches an outcome is the one that holds most of its questions */
+const loQ = LOS.map(() => []); ALL.forEach(q => { const i = LM[q.l][+q.id.split('.')[1]]; if (loQ[i]) loQ[i].push(q); });
+const loL = loQ.map(Q => { const c = {}; Q.forEach(q => c[q.l] = (c[q.l] || 0) + 1); return Object.keys(c).sort((a, b) => c[b] - c[a])[0]; });
+const loSt = i => { const Q = loQ[i], k = okn(Q), t = Math.min(3, Q.length); return { x: LOS[i], i, Q, k, t, a: Q.filter(q => S.q[q.id]).length, d: k >= t, off: LOS[i][0].split('.').length === 3 }; };
+const loGo = (i, from) => start(shuf(pick(shuf(loQ[i]).sort((a, b) => (S.q[a.id]?.[3] ?? -1) - (S.q[b.id]?.[3] ?? -1) || (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0)), 5)).map(ent), 'practice', 0, { from });
+const loRow = (r, les) => `<li class="${r.d ? 'y' : ''}"><span><bdi>${r.x[0]}</bdi> ${esc(r.x[LN])}</span><small>${r.d ? 'Done' : `<bdi>${r.k} / ${r.t}</bdi>`}</small>${les ? `<a class="btn" href="#l-${loL[r.i]}">Lesson</a>` : ''}<button data-lo="${r.i}" aria-label="Practice ${r.x[0]}">Practice</button></li>`;
+const loWire = from => app.querySelectorAll('[data-lo]').forEach(b => b.onclick = () => loGo(+b.dataset.lo, from));
 const due = () => ALL.filter(q => { const r = S.q[q.id]; return r && (r[5] == null ? r[3] === 0 : r[5] > 0 && r[5] <= Date.now()); });
 const waiting = () => ALL.filter(q => S.q[q.id]?.[5] > Date.now()).length;
 const correct = (s, i) => s.ans[i] != null && s.qs[i].o[s.ans[i]] === 0;
@@ -316,11 +331,12 @@ const P = {
     <div class="les"><div><h2 class="h2n" id="s1">1. Watch the lesson</h2><div id="pv"></div><h2 class="sec h2n" id="s2">2. Understand and review</h2><h3>Key points</h3><ul>${l.k.map(x => `<li>${mth(x)}</li>`).join('')}</ul><h3>Worked example</h3><p>${mth(l.x)}</p><div class="trap"><h3>Exam trap</h3><p>${mth(l.p)}</p></div></div>
     <aside><h3 style="margin-top:0">Formulas</h3><div class="fx">${l.f.map(f => `<div><small>${f[0]}</small>${f[1]}</div>`).join('')}</div>${sv.length ? `<h3>Worked problem on video</h3><div class="ls" style="grid-template-columns:minmax(0,1fr)">${sv.map(vrow).join('')}</div>` : ''}<h3>${SITE ? 'YouTube lectures (in Arabic), playing here' : 'More on YouTube (in Arabic)'}</h3><ul class="yt">${yl(l.y)}</ul>${tutor('tl', 'Something unclear in this lesson? Write it.')}</aside></div>
     <h2 class="sec h2n" id="s3">3. Solve the questions in order</h2><p class="mut">Each stage starts with what you have not solved and what you got wrong.${a ? ` Your accuracy in this lesson is ${a.p}%.` : ''}</p><div class="qs">${ST.map((s, k) => { const Q = stq(id, s[0]), n = okn(Q); return `<div><h3>Stage ${k + 1}: ${s[1]}</h3><p>${s[2]}</p><span class="trk"><i style="width:${n / Q.length * 100}%"></i></span><small class="mut">${n} correct of ${Q.length}${s[0] === 'x' && (gens(id).length || cs.length) ? ', plus problems with changing numbers' : ''}</small><button data-st="${s[0]}" class="${k === nx ? 'pri' : ''}">${n === Q.length ? 'Review it again' : n ? 'Continue the stage' : 'Start the stage'}</button></div>`; }).join('')}</div>
+    ${(L => L.length ? `<details class="lod"><summary><b>IMA outcomes in this lesson</b> <small><bdi>${L.filter(r => r.d).length} / ${L.length}</bdi></small></summary><ul>${L.map(r => loRow(r)).join('')}</ul></details>` : '')(LOS.map((x, i) => i).filter(i => loL[i] === id).map(loSt).filter(r => r.off))}
     ${cs.length ? `<p style="margin-top:18px">Cases on this lesson: ${cs.map(([c, k]) => `<a href="#c-${k}">${c.t}</a>`).join(', ')}</p>` : ''}
     <div class="row" style="justify-content:space-between;margin-top:30px">${i ? `<a class="btn" href="#l-${LES[i - 1].id}">Previous: <bdi>${lno(LES[i - 1].id)}</bdi></a>` : '<span></span>'}<button id="dn">${S.done[id] ? 'Lesson finished' : 'Mark as finished'}</button>${LES[i + 1] && LES[i + 1].id[0] === id[0] ? `<a class="btn" href="#l-${LES[i + 1].id}">Next: <bdi>${lno(LES[i + 1].id)}</bdi> ${LES[i + 1].t}</a>` : `<a class="btn" href="#s-${d.id}">Exam for unit ${uno(id)}</a>`}</div></div>`;
     player = new Player($('#pv'), l);
     app.querySelectorAll('[data-to]').forEach(b => b.onclick = e => { e.preventDefault(); $('#' + b.dataset.to).scrollIntoView({ block: 'start' }); });
-    app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => train(id, b.dataset.st));
+    app.querySelectorAll('[data-st]').forEach(b => b.onclick = () => train(id, b.dataset.st)); loWire('l-' + id);
     $('#dn').onclick = e => { if (S.done[id]) delete S.done[id]; else S.done[id] = Date.now(); save(); e.target.textContent = S.done[id] ? 'Lesson finished' : 'Mark as finished'; };
     wireTutor('tl', () => l.e + '\n' + l.v.map(s => s[0]).join('\n') + '\n' + l.f.map(f => f.join(': ')).join('\n'));
   },
@@ -470,7 +486,7 @@ const P = {
     ${ex ? `<div class="mp">${s.qs.map((_, i) => `<button data-j="${i}" aria-label="Question ${i + 1}" class="${s.ans[i] != null ? 'a' : ''} ${s.flag[i] ? 'f' : ''} ${i === s.i ? 'now' : ''}">${i + 1}</button>`).join('')}</div>` : ''}</div></div>`;
     wireLang(); s.at = s.at || Date.now(); const spent = () => { s.tm = s.tm || {}; s.tm[s.i] = (s.tm[s.i] || 0) + Math.min(600, (Date.now() - s.at) / 1000); s.at = Date.now(); }; $('#cb').onclick = () => { calcOn = !calcOn; $('#cb').setAttribute('aria-expanded', calcOn); calc(); }; calc();
     const go = i => { spent(); s.i = i; save(); P.session(); scrollTo(0, 0); };
-    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { s.ans[s.i] = +b.dataset.k; if (!ex) mark(e, correct(s, s.i)); save(); P.session(); $(ex ? `[data-k="${b.dataset.k}"]` : '#nx')?.focus({ preventScroll: true }); });
+    app.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { s.ans[s.i] = +b.dataset.k; if (!ex) { slip(s, s.i, ((s.tm || {})[s.i] || 0) + (Date.now() - s.at) / 1000); mark(e, correct(s, s.i)); } save(); P.session(); $(ex ? `[data-k="${b.dataset.k}"]` : '#nx')?.focus({ preventScroll: true }); });
     app.querySelectorAll('[data-j]').forEach(b => b.onclick = () => go(+b.dataset.j));
     if ($('#sv')) $('#sv').onclick = b => { S.star[e.id] ? S.star[e.id] = 0 : S.star[e.id] = 1; save(); b.target.textContent = S.star[e.id] ? 'Saved' : 'Save'; b.target.setAttribute('aria-pressed', !!S.star[e.id]); };
     $('#pv').onclick = () => go(s.i - 1); $('#nx').onclick = () => s.i === s.qs.length - 1 ? (spent(), finish()) : go(s.i + 1);
@@ -532,14 +548,29 @@ const P = {
   },
   /* Road to 100: every official learning outcome, and how far the learner has proved it */
   los() {
-    const R = LOS.map((x, i) => { const Q = ALL.filter(q => loOf(q) === x), k = okn(Q), t = Math.min(3, Q.length), a = Q.filter(q => S.q[q.id]).length; return { x, i, Q, k, t, a, d: k >= t, off: x[0].split('.').length === 3 }; });
-    const O = R.filter(r => r.off), dn = O.filter(r => r.d).length, st = O.filter(r => !r.d && r.a).length, nx = O.filter(r => !r.d).sort((a, b) => (b.a > 0) - (a.a > 0) || b.k - a.k)[0];
-    const go = r => start(shuf(pick(shuf(r.Q).sort((a, b) => (S.q[a.id]?.[3] ?? -1) - (S.q[b.id]?.[3] ?? -1) || (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0)), 5)).map(ent), 'practice', 0, { from: 'los' });
+    const R = LOS.map((x, i) => loSt(i)), O = R.filter(r => r.off), dn = O.filter(r => r.d).length, st = O.filter(r => !r.d && r.a).length, nx = O.filter(r => !r.d).sort((a, b) => (b.a > 0) - (a.a > 0) || b.k - a.k)[0];
     app.innerHTML = `<div class="w pad"><h1>Road to 100</h1><p>IMA sets ${O.length} learning outcomes for the exam. An outcome counts once you answer 3 different questions on it correctly. Your goal is to bring them all to 100%.</p><div class="score"><bdi>${Math.round(dn / O.length * 100)}%</bdi></div><p><b>Done: ${dn} of ${O.length} outcomes covered.</b> ${st ? `You have started ${st} more.` : ''}</p><span class="trk" style="height:10px;max-width:520px"><i style="width:${dn / O.length * 100}%"></i></span>
-    ${nx ? `<div class="nxt"><div><small>Next step</small><b><bdi>${nx.x[0]}</bdi> ${esc(nx.x[LN])}</b></div><button class="pri" data-lo="${nx.i}">Start</button></div>` : '<p class="sec"><b>You have covered every outcome.</b> Keep them fresh with a full exam every week.</p>'}
-    ${DOM.map(d => { const L = R.filter(r => r.x[0][0].toLowerCase() === d.id), D = L.filter(r => r.off), k = D.filter(r => r.d).length; return `<details class="lod" ${nx && nx.x[0][0].toLowerCase() === d.id ? 'open' : ''}><summary><b>${uno(d.id)}. ${d.ar}</b> <small><bdi>${k} / ${D.length}</bdi></small></summary><ul>${L.map(r => `<li class="${r.d ? 'y' : ''}"><span><bdi>${r.x[0]}</bdi> ${esc(r.x[LN])}</span><small>${r.d ? 'Done' : `<bdi>${r.k} / ${r.t}</bdi>`}</small><button data-lo="${r.i}" aria-label="Practice ${r.x[0]}">Practice</button></li>`).join('')}</ul></details>`; }).join('')}
+    ${nx ? `<div class="nxt"><div><small>Next step</small><b><bdi>${nx.x[0]}</bdi> ${esc(nx.x[LN])}</b></div><span class="row" style="margin:0"><a class="btn" href="#l-${loL[nx.i]}">Study the lesson first</a><button class="pri" data-lo="${nx.i}">Start the questions</button></span></div>` : '<p class="sec"><b>You have covered every outcome.</b> Keep them fresh with a full exam every week.</p>'}
+    ${DOM.map(d => { const L = R.filter(r => r.x[0][0].toLowerCase() === d.id), D = L.filter(r => r.off), k = D.filter(r => r.d).length; return `<details class="lod" ${nx && nx.x[0][0].toLowerCase() === d.id ? 'open' : ''}><summary><b>${uno(d.id)}. ${d.ar}</b> <small><bdi>${k} / ${D.length}</bdi></small></summary><ul>${L.map(r => loRow(r, 1)).join('')}</ul></details>`; }).join('')}
     <p class="mut sec">The codes are IMA’s official codes; the wording is our own short version. This measures syllabus coverage and does not predict an exam score.</p></div>`;
-    app.querySelectorAll('[data-lo]').forEach(b => b.onclick = () => go(R[+b.dataset.lo]));
+    loWire('los');
+  },
+  /* why the learner misses questions, from the option picked, the time taken, and the kind of question */
+  errors() {
+    const M = (S.ml || []).filter(m => m[0][0] === 'F' ? FIN[m[0][1]] : EVERY.some(q => q.id === m[0])).slice(-100), n = M.length, C = { r: 0, c: 0, d: 0, i: 0 }; M.forEach(m => C[causeOf(m)]++);
+    const top = Object.keys(C).sort((a, b) => C[b] - C[a])[0], K = ['c', 'd', 'i'].map(k => { const Q = ALL.filter(q => S.q[q.id] && kindOf(q) === k); return [k, Q.length, okn(Q)]; });
+    const X = {}; M.forEach(m => { if (!DRILL[m[0]]) return; const q = getQ(slipE(m[0])), v = view(slipE(m[0])), y = [q.opts[0], q.opts[m[1]]].sort().join('|'); X[y] = X[y] || { n: 0, a: v.opts[0], b: v.opts[m[1]], w: [q.why, q.no[m[1] - 1]] }; X[y].n++; });
+    const cf = Object.values(X).sort((a, b) => b.n - a.n).slice(0, 5), wq = wk(), W = {}; wq.forEach(q => { const i = LM[q.l][+q.id.split('.')[1]]; if (LOS[i]) W[i] = (W[i] || 0) + 1; });
+    const wl = Object.keys(W).sort((a, b) => W[b] - W[a]).slice(0, 5), fx = new Set(M.filter(m => S.q[m[0]]?.[3] === 1).map(m => m[0])).size, KN = { c: 'Calculation problems', d: 'Naming terms', i: 'Ideas and situations' };
+    const fix = () => { const T = wl.flatMap(i => loQ[i]), seen = new Set(wq.map(q => q.id)), Q = [...shuf(wq.filter(q => T.includes(q))).slice(0, 5), ...shuf(T.filter(q => !seen.has(q.id))).sort((a, b) => (kindOf(b) === top) - (kindOf(a) === top) || (S.q[a.id]?.[2] || 0) - (S.q[b.id]?.[2] || 0))]; start(shuf(pick(Q, 10)).map(ent), 'practice', 0, { from: 'errors' }); };
+    app.innerHTML = `<div class="w pad"><h1>My mistakes</h1>${!n && !wq.length ? '<p>No mistakes recorded yet. Answer some questions, then come back to see why you miss them.</p><a class="btn pri" href="#practice">Start practice</a>' : `
+    ${n ? `<p>Your last ${n} mistakes. ${fx ? `You later got ${fx} of them right.` : ''}</p><div class="nxt"><div><small>Most common cause</small><b>${CAU[top][0]}</b><p style="margin:6px 0 0">${CAU[top][1]}</p></div>${wl.length ? '<button class="pri" id="fx">10 questions on your weak points</button>' : ''}</div>
+    <section class="sec"><h2>Why you miss questions</h2>${Object.keys(C).sort((a, b) => C[b] - C[a]).map(k => `<div class="ach"><span>${CAU[k][0]}</span><b><bdi>${C[k]}</bdi></b><span class="trk"><i style="width:${C[k] / n * 100}%"></i></span></div>`).join('')}<p class="mut">The cause is estimated from your answer time and the kind of question, so treat it as a guide.</p></section>` : `<p>The analysis of causes starts with your next answers. Until then, these are your weakest points from earlier answers.</p>${wl.length ? '<p><button class="pri" id="fx">10 questions on your weak points</button></p>' : ''}`}
+    ${wl.length ? `<section class="sec"><h2>Your weakest outcomes</h2><ul class="lol">${wl.map(i => loRow(loSt(+i), 1)).join('')}</ul></section>` : ''}
+    ${cf.length ? `<section class="sec"><h2>Terms you mix up</h2>${cf.map(x => `<div class="cfx"><b>${esc(x.a)}</b> and <b>${esc(x.b)}</b> <small class="mut">${x.n === 1 ? 'once' : x.n === 2 ? 'twice' : x.n + ' times'}</small><p>${mth(x.w[0])}</p><p>${mth(x.w[1])}</p></div>`).join('')}</section>` : ''}
+    <section class="sec"><h2>Accuracy by kind of question</h2>${K.filter(k => k[1]).map(k => `<div class="ach"><span>${KN[k[0]]}</span><b><bdi>${Math.round(k[2] / k[1] * 100)}%</bdi> <small class="mut"><bdi>${k[2]} / ${k[1]}</bdi></small></b><span class="trk"><i style="width:${k[2] / k[1] * 100}%"></i></span></div>`).join('')}</section>
+    ${n ? `<section class="sec"><h2>Your latest mistakes</h2>${M.slice(-8).reverse().map(m => { const q = view(slipE(m[0])), o = getQ(slipE(m[0])); return `<details class="lod"><summary class="${q.ar ? '' : 'en'}">${txt(q, q.stem)}</summary><p style="color:var(--no)">Your answer: ${txt(q, q.opts[m[1]])}</p>${o.no[m[1] - 1] ? `<p class="nt pk">${mth(o.no[m[1] - 1])}</p>` : ''}<p style="color:var(--ok)">Correct: ${txt(q, q.opts[0])}</p><p>${mth(o.why)} <a href="#l-${q.l}">Review the lesson</a></p></details>`; }).join('')}</section>` : ''}`}</div>`;
+    loWire('errors'); if ($('#fx')) $('#fx').onclick = fix;
   },
   plan() {
     const dn = LES.filter(l => S.done[l.id]).length, tq = sum(Object.values(S.q).map(r => r[0] + r[1])), d = S.date ? new Date(S.date + 'T00:00') : null, days = d ? Math.round((d - today()) / 864e5) : 0, rest = LES.filter(l => !S.done[l.id]).sort((a, b) => S.diag ? S.diag.r[a.id] - S.diag.r[b.id] : 0);
@@ -566,8 +597,8 @@ const P = {
   }
 };
 let lab = null, cur = '';
-function finish() { const s = S.ses; if (!s || s.done) return; s.done = true; const n = s.qs.length; if (s.kind === 'diag') { const r = {}; LES.forEach(l => r[l.id] = 0); s.qs.forEach((e, i) => { const k = correct(s, i); if (s.ans[i] != null) mark(e, k); if (k) r[e.id.split('.')[0]]++; }); S.diag = { t: Date.now(), r }; }
-  if (s.kind === 'exam') { s.qs.forEach((e, i) => mark(e, correct(s, i))); S.ex.push({ t: Date.now(), ...(s.u ? { u: s.u } : {}), ...(s.f != null ? { f: s.f } : {}), n, r: s.qs.filter((_, i) => correct(s, i)).length }); } save(); $('#dlg').open && $('#dlg').close(); location.hash === '#session' ? route() : location.hash = 'session'; }
+function finish() { const s = S.ses; if (!s || s.done) return; s.done = true; const n = s.qs.length; if (s.kind === 'diag') { const r = {}; LES.forEach(l => r[l.id] = 0); s.qs.forEach((e, i) => { const k = correct(s, i); if (s.ans[i] != null) { slip(s, i, (s.tm || {})[i]); mark(e, k); } if (k) r[e.id.split('.')[0]]++; }); S.diag = { t: Date.now(), r }; }
+  if (s.kind === 'exam') { s.qs.forEach((e, i) => { slip(s, i, (s.tm || {})[i]); mark(e, correct(s, i)); }); S.ex.push({ t: Date.now(), ...(s.u ? { u: s.u } : {}), ...(s.f != null ? { f: s.f } : {}), n, r: s.qs.filter((_, i) => correct(s, i)).length }); } save(); $('#dlg').open && $('#dlg').close(); location.hash === '#session' ? route() : location.hash = 'session'; }
 function tick() { const s = S.ses, c = $('#clk'); if (!s || s.done || s.kind === 'practice') return; const L = Math.max(0, Math.round((s.end - Date.now()) / 1000)); if (!L && cur === 'session') return finish(); if (c) { c.textContent = `${Math.floor(L / 3600)}:${String(Math.floor(L / 60) % 60).padStart(2, '0')}:${String(L % 60).padStart(2, '0')}`; c.classList.toggle('low', L < 300); } }
 setInterval(() => { tick(); if (cur !== 'session' && !$('#live').hidden) liveBar(); }, 1000);
 let navOn = 'home';
