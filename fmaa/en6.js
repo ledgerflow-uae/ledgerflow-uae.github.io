@@ -245,6 +245,7 @@ const GWT = [['الفرق ÷ المبيعات الفعلية', 'Difference ÷ ac
   GENV.splice(0, GENV.length, ...walk(GENV));
   SOLVE.forEach(v => { const E = SEN[v.id]; v.t = E[0]; v.q = E[1]; v.p = E[2]; v.v = v.v.map((s, i, a) => i === 0 ? [E[1], 'Q', E[1]] : i === a.length - 1 ? ['Watch out. ' + E[2], 'T', ['Watch out', E[2]]] : [E[3][i - 1], s[1], walk(s[2])]); });
   CARDS.forEach((c, i) => c[1] = CEN[i]); JE.forEach((j, i) => j[5] = JEN[i]); GWEN.forEach((g, i) => GWHY[i] = g);
+  if (typeof EN8 !== 'undefined') for (const l in EN8) WEN[l].push(...EN8[l]);
   for (const { id } of LES) { let k = 0; BANK[id].forEach((q, i) => { if (DRILL[id + '.' + i]) { const s = o => `${o}: ${DEN[o]}`; q[5] = s(q[1]); q[6] = q.slice(2, 5).map(s); } else { const [w, ...n] = WEN[id][k++]; q[5] = w; q[6] = n; } }); }
   GEN.forEach((f, i) => GEN[i] = () => { const g = f(); g[6] = GWT.reduce((s, [a, b]) => s.split(a).join(b), g[6]); return g; });
 })();
