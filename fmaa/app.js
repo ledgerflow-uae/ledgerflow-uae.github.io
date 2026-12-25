@@ -76,18 +76,20 @@ function voiceUI() {
   const s = $('#vs'); if (s) s.onchange = () => { S.voice = s.value; save(); if (player?.on) player.run(); };
 }
 try { speechSynthesis.addEventListener('voiceschanged', voiceUI); } catch {}
+/* Microsoft Edge carries a natural Egyptian male voice, Shakir. Where it exists the Arabic lessons use it, and the sound files everywhere else */
+const natural = () => { try { return LANG === 'ar' && typeof SAY !== 'undefined' && speechSynthesis.getVoices().find(v => /shakir/i.test(v.name)); } catch { return null; } };
 let player = null, sound = !S.mute, rate = S.rate || 1;
 class Player {
   constructor(el, l, start = 0) {
     this.el = el; this.l = l; this.i = start; this.on = false; this.tok = 0; this.fresh = true; this.T = typeof AUD !== 'undefined' && AUD[l.id]?.t;
     el.className = 'pl';
-    el.innerHTML = `<div class="stage"><div class="sc"></div><div class="endc" hidden><b>الفيديو خلص</b><div>${this.after()}</div></div><button class="big" aria-label="شغل الفيديو"><span>${PLAY}</span></button></div><p class="cap" aria-live="off"></p><div class="seg">${l.v.map((_, i) => `<button data-i="${i}" aria-label="المشهد ${i + 1}"><i></i></button>`).join('')}</div><div class="ctl"><button class="go">شغل</button><button data-c="prev">السابق</button><button data-c="next">التالي</button>${this.T ? '<bdi class="tm" dir="ltr"></bdi>' : ''}<button data-c="snd" class="sp"></button><button data-c="rate"></button><button data-c="full">ملء الشاشة</button></div>${this.T ? '<p class="vo">الصوت مولّد بالكمبيوتر.</p>' : SITE ? '<div class="vo"></div>' : ''}<details class="tx"><summary>اقرأ كلام الفيديو</summary><ol>${l.v.map((s, i) => `<li><button data-i="${i}">${esc(s[0])}</button></li>`).join('')}</ol></details>`;
+    el.innerHTML = `<div class="stage"><div class="sc"></div><div class="endc" hidden><b>الفيديو خلص</b><div>${this.after()}</div></div><button class="big" aria-label="شغل الفيديو"><span>${PLAY}</span></button></div><p class="cap" aria-live="off"></p><div class="seg">${l.v.map((_, i) => `<button data-i="${i}" aria-label="المشهد ${i + 1}"><i></i></button>`).join('')}</div><div class="ctl"><button class="go">شغل</button><button data-c="prev">السابق</button><button data-c="next">التالي</button>${this.T ? '<bdi class="tm" dir="ltr"></bdi>' : ''}<button data-c="snd" class="sp"></button><button data-c="rate"></button><button data-c="full">ملء الشاشة</button></div>${this.T ? `<p class="vo">الصوت مولّد بالكمبيوتر.${LANG === 'ar' && !/Edg/.test(navigator.userAgent) ? ' لصوت مصري أوضح افتح الموقع من Microsoft Edge.' : ''}</p>` : SITE ? '<div class="vo"></div>' : ''}<details class="tx"><summary>اقرأ كلام الفيديو</summary><ol>${l.v.map((s, i) => `<li><button data-i="${i}">${esc(s[0])}</button></li>`).join('')}</ol></details>`;
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.i) this.go(+b.dataset.i); else if (b.classList.contains('big') || b.classList.contains('go')) this.on ? this.pause() : this.play();
       else if (b.dataset.c === 'prev') this.go(Math.max(0, this.i - 1)); else if (b.dataset.c === 'next') this.go(Math.min(l.v.length - 1, this.i + 1));
-      else if (b.dataset.c === 'snd') { sound = !sound; S.mute = sound ? 0 : 1; save(); this.ui(); if (this.a) this.a.muted = !sound; else if (this.on) this.run(); }
-      else if (b.dataset.c === 'rate') { rate = rate === 1 ? 1.25 : rate === 1.25 ? 1.5 : rate === 1.5 ? .75 : 1; S.rate = rate; save(); this.ui(); if (this.a) this.a.playbackRate = rate; else if (this.on) this.run(); }
+      else if (b.dataset.c === 'snd') { sound = !sound; S.mute = sound ? 0 : 1; save(); this.ui(); if (this.on && this.nat()) this.run(); else if (this.a) this.a.muted = !sound; else if (this.on) this.run(); }
+      else if (b.dataset.c === 'rate') { rate = rate === 1 ? 1.25 : rate === 1.25 ? 1.5 : rate === 1.5 ? .75 : 1; S.rate = rate; save(); this.ui(); if (this.on && this.nat()) this.run(); else if (this.a) this.a.playbackRate = rate; else if (this.on) this.run(); }
       else if (b.dataset.c === 'qs') { const q = $('#s3'); if (document.fullscreenElement) document.exitFullscreen(); if (q) q.scrollIntoView({ behavior: 'smooth' }); else location.hash = 'l-' + l.id; }
       else if (b.dataset.c === 'full') { const p = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); p?.catch?.(() => {}); }
     };
@@ -110,7 +112,7 @@ class Player {
   clock() { const e = this.el.querySelector('.tm'), f = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'); if (e && this.T) e.textContent = f(this.end ? AUD[this.l.id].end : this.a ? this.a.currentTime : this.T[this.i]) + ' / ' + f(AUD[this.l.id].end); }
   hush() { this.tok++; clearTimeout(this.tm); this.a?.pause(); try { tts?.stop()?.catch?.(() => {}); } catch {} try { speechSynthesis.cancel(); } catch {} }
   pause() { this.on = false; this.hush(); this.ui(); }
-  play() { if (this.end) { this.end = false; this.i = 0; if (this.a) this.a.currentTime = 0; } this.on = true; this.fresh = false; this.run(); }
+  play() { if (this.end) { this.end = false; this.i = 0; if (this.a) this.a.currentTime = 0; } this.on = true; clearTimeout(this.tm); this.fresh = false; this.run(); }
   go(i) { this.i = i; this.end = false; this.fresh = false; if (this.a) this.a.currentTime = this.T[i] + .02; if (this.on) this.run(); else { this.draw(); this.ui(); } }
   wait(ms) { return new Promise(r => this.tm = setTimeout(r, ms)); }
   /* the whole lesson is one sound file, so nothing stops between scenes; T has the start time of every scene */
@@ -123,8 +125,22 @@ class Player {
     this.draw(); this.ui(); this.a.muted = !sound; this.a.playbackRate = rate; this.a.play().catch(e => { if (e.name === 'NotAllowedError') this.pause(); });
   }
   fin() { this.on = false; this.end = true; this.ui(); if (!S.done[this.l.id]) { S.done[this.l.id] = Date.now(); save(); const b = $('#dn'); if (b) b.textContent = 'الدرس خلص'; } }
+  nat() { const v = this.T && !this.noNat && natural(); return v && SAY[this.l.id] ? v : null; }
+  /* all remaining scenes go in one utterance, so the voice never stops between them; word events say which scene is being read */
+  speak(v) {
+    this.hush(); const my = this.tok, L = SAY[this.l.id], from = this.i, at = []; let s = ''; for (let i = from; i < L.length; i++) { at.push(s.length); s += L[i] + '\n'; }
+    this.draw(); this.ui();
+    const u = this.u = new SpeechSynthesisUtterance(s), live = () => my === this.tok; let on = 0, words = 0, est = 0; u.voice = v; u.lang = v.lang; u.rate = rate;
+    const to = c => { let k = 0; while (k < at.length - 1 && at[k + 1] <= c) k++; if (from + k > this.i) { this.i = from + k; this.draw(); this.ui(); } };
+    const file = () => { if (!live()) return; clearInterval(est); this.noNat = true; if (this.a) this.a.currentTime = this.T[this.i] + .02; this.run(); };
+    u.onstart = () => { on = Date.now(); est = setInterval(() => { if (!live()) clearInterval(est); else if (!words && Date.now() - on > 3000) to((Date.now() - on) / 1000 * 12.5 * rate); }, 300); };
+    u.onboundary = e => { if (live()) { words++; to(e.charIndex); } };
+    u.onend = () => { clearInterval(est); if (live()) this.fin(); }; u.onerror = file;
+    this.tm = setTimeout(() => { if (!on) file(); }, 6000); speechSynthesis.speak(u);
+  }
   async run() {
-    if (this.T) return this.aud();
+    const v = sound && this.nat(); if (v) return this.speak(v);
+    if (this.T) { if (this.a && Math.abs(this.a.currentTime - this.T[this.i]) > (this.T[this.i + 1] ?? 1e9) - this.T[this.i]) this.a.currentTime = this.T[this.i] + .02; return this.aud(); }
     this.hush(); const my = this.tok; this.draw(); this.ui();
     const text = this.l.v[this.i][0], silent = () => this.wait(Math.max(3500, text.length * 78 / rate));
     const t0 = Date.now(); let spoke = false;
