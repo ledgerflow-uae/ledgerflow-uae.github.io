@@ -28,7 +28,7 @@ Land is reported at its purchase price plus closing costs, ten years after purch
 A consulting firm records revenue when the service is performed, before billing the client.|تسجل شركة استشارات الإيراد عند أداء الخدمة وقبل إصدار الفاتورة.|r
 The depreciation method is not changed merely to raise this year's profit.|لا تُغير طريقة الإهلاك لمجرد رفع ربح السنة.|c`);
 drill('a2', 'How is the account "#" classified?', 'كيف يُصنف حساب "#"؟', {
-  a: ['Asset', 'أصل', 'أصل: مورد هيجيب منفعة، ورصيده مدين.'], l: ['Liability', 'التزام', 'التزام: مبلغ أو خدمة على الشركة، ورصيده دائن.'], q: ['Equity', 'حقوق ملكية', 'ملكية: نصيب الملاك أو توزيعاته.'], r: ['Revenue', 'إيراد', 'إيراد: من النشاط، ورصيده دائن.'], x: ['Expense', 'مصروف', 'مصروف: مورد اتستهلك، ورصيده مدين.'], c: ['Contra asset', 'حساب مقابل للأصول', 'حساب مقابل: بيقلل أصل، ورصيده دائن.'] }, `
+  a: ['Asset', 'أصل', 'أصل: مورد هيجيب منفعة، ورصيده مدين.'], l: ['Liability', 'التزام', 'التزام: مبلغ أو خدمة على الشركة، ورصيده دائن.'], q: ['Equity', 'حقوق ملكية', 'ملكية: نصيب الملاك، أو اللي بينقصه زي التوزيعات وأسهم الخزينة.'], r: ['Revenue', 'إيراد', 'إيراد: من النشاط، ورصيده دائن.'], x: ['Expense', 'مصروف', 'مصروف: مورد اتستهلك، ورصيده مدين.'], c: ['Contra asset', 'حساب مقابل للأصول', 'حساب مقابل: بيقلل أصل، ورصيده دائن.'] }, `
 Accounts receivable|المدينون|a
 Unearned rent|إيجار مقبوض مقدمًا|l
 Common stock|الأسهم العادية|q
@@ -165,7 +165,7 @@ sales tax on factory equipment|ضريبة مبيعات على معدات الم�
 research on a new product idea (U.S. GAAP)|أبحاث عن فكرة منتج جديد (المبادئ الأمريكية)|x
 a one-year software support contract starting next month|عقد دعم برمجيات لمدة سنة يبدأ الشهر القادم|p
 replacing light bulbs in the factory|استبدال مصابيح المصنع|x`);
-drill('b2', 'For a retail store, where does # belong in the income statement or comprehensive income?', 'بالنسبة لمتجر تجزئة، أين يقع # في قائمة الدخل أو الدخل الشامل؟', {
+drill('b2', 'Which part of a retail store\'s income statement or comprehensive income includes #?', 'بالنسبة لمتجر تجزئة، أي قسم من قائمة الدخل أو الدخل الشامل يضم #؟', {
   n: ['Net sales section', 'قسم صافي المبيعات', 'صافي المبيعات: المبيعات ناقص المردودات والخصومات.'], g: ['Cost of goods sold', 'تكلفة البضاعة المباعة', 'تكلفة المبيعات: تكلفة البضاعة نفسها.'], o: ['Operating expenses', 'المصروفات التشغيلية', 'تشغيلي: بيع وإدارة.'], x: ['Nonoperating items', 'البنود غير التشغيلية', 'غير تشغيلي: تمويل واستثمار ومكاسب جانبية.'], c: ['Other comprehensive income', 'الدخل الشامل الآخر', 'OCI: مكاسب وخسائر برة صافي الربح.'] }, `
 store rent|إيجار المتجر|o
 interest expense|مصروف الفوائد|x
@@ -173,7 +173,7 @@ sales returns|مردودات المبيعات|n
 cost of merchandise delivered to customers|تكلفة البضاعة المسلمة للعملاء|g
 foreign currency translation adjustment|تسوية ترجمة العملات الأجنبية|c
 sales staff salaries|رواتب موظفي البيع|o
-gain on sale of a delivery truck|مكسب بيع شاحنة توصيل|x
+gain on sale of a stock investment|مكسب بيع استثمار في أسهم|x
 sales discounts taken by customers|خصومات المبيعات التي حصل عليها العملاء|n
 office manager's salary|راتب مدير المكتب|o
 unrealized gain on available-for-sale debt securities|مكسب غير محقق من أوراق دين متاحة للبيع|c
@@ -245,7 +245,7 @@ factory supervisor salaries|رواتب مشرفي المصنع|o
 replacement of production machinery|استبدال آلات الإنتاج|x
 advertising costs|تكاليف الإعلان|e
 scheduled loan repayments|سداد القروض المجدول|c`);
-drill('d1', 'For a furniture manufacturer, how is # classified?', 'بالنسبة لمصنع أثاث، كيف يُصنف #؟', {
+drill('d1', 'For a furniture manufacturer, what is the classification of #?', 'بالنسبة لمصنع أثاث، ما تصنيف #؟', {
   m: ['Direct materials', 'مواد مباشرة', 'مواد مباشرة: بتتتبع للمنتج بسهولة.'], l: ['Direct labor', 'عمالة مباشرة', 'عمالة مباشرة: بتشتغل على المنتج نفسه.'], o: ['Manufacturing overhead', 'أعباء صناعية', 'أعباء: تكاليف المصنع غير المباشرة.'], p: ['Period cost', 'تكلفة فترة', 'تكلفة فترة: بيع وإدارة، برة المخزون.'] }, `
 wood used to build tables|الخشب المستخدم في صنع الطاولات|m
 wages of workers who assemble chairs|أجور عمال تجميع الكراسي|l
@@ -296,7 +296,7 @@ a shipbuilder|شركة بناء سفن|j
 a flour mill|مطحن دقيق|p
 a car repair shop|ورشة إصلاح سيارات|j
 a paint manufacturer|مصنع دهانات|p`);
-drill('d2', 'In activity-based costing, at which level is # incurred?', 'في التكلفة على أساس النشاط، على أي مستوى تحدث تكلفة #؟', {
+drill('d2', 'In activity-based costing, what is the level of this cost: #?', 'في التكلفة على أساس النشاط، على أي مستوى تحدث تكلفة #؟', {
   u: ['Unit level', 'مستوى الوحدة', 'الوحدة: مع كل وحدة.'], b: ['Batch level', 'مستوى الدفعة', 'الدفعة: مع كل تشغيلة مهما كان عددها.'], p: ['Product level', 'مستوى المنتج', 'المنتج: لدعم نوع المنتج نفسه.'], f: ['Facility level', 'مستوى المنشأة', 'المنشأة: للمصنع كله.'] }, `
 machine power used for each unit|طاقة الآلة لكل وحدة|u
 setting up a machine for a production run|إعداد الآلة لتشغيلة إنتاج|b

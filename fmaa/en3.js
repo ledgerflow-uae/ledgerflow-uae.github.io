@@ -76,7 +76,7 @@ The cost-benefit principle.|That is about measuring assets|Not related|Audit fee
 System permissions are logical access controls.|Those are locks and cameras|Those are totals that check input|That is for recovering data
 He creates and he approves, so he could invent a vendor.|That is the sales cycle|Not related to purchasing|That is the sales cycle
 Agreement between two people cancels the benefit of segregation.|Documents are not the cause|That is risk before controls|Cost is not the cause
-No custody of cash, and there is independent review.|Could steal and write off the account|Could hide a check in the reconciliation|Could order for himself and pay`);
+Both are paperwork, with no custody of cash or goods and no approval.|Could steal and write off the account|Could hide a check in the reconciliation|Could order for himself and pay`);
 wen('a5', `
 350 − 210 = 140 thousand.|You added instead of subtracting|That is liabilities|That is assets
 √(2 × 8,000 × 100 ÷ 4) = √400,000 ≈ 632. Leaving out the 2 gives 447.|You left out the 2|You doubled too much|Not the result of the formula
