@@ -4,8 +4,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';')
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>';
 const byId = Object.fromEntries(LES.map(l => [l.id, l])), dom = id => DOM.find(d => d.id === id[0]);
 /* SITE: the copy that runs on ledgerflow-uae.github.io, where embeds, printing, downloads and installing are allowed */
-const SITE = !!window.LF_SITE, WA = 'https://wa.me/971565625029?text=';
-const NAV = [['home', 'الرئيسية', []], ['lessons', 'الوحدات', [['lessons', 'الوحدات والدروس'], ['videos', 'مكتبة الفيديو']]], ['practice', 'التدريب', [['practice', 'تدريب حر'], ['cases', 'الحالات'], ['journal', 'القيود'], ['cards', 'البطاقات']]], ['exam', 'الامتحان', []], ['sheet', 'المراجع', [['sheet', 'المعادلات'], ['lab', 'المعمل'], ['search', 'بحث']]], ['plan', 'خطتي', [['plan', 'الأسبوعية'], ['sprint', 'يوم بيوم'], ['students', 'الطلبة']]]];
+const SITE = !!window.LF_SITE, BASE = window.LF_BASE || '', WA = 'https://wa.me/971565625029?text=';
+const NAV = [['home', 'الرئيسية', []], ['lessons', 'الوحدات', [['lessons', 'الوحدات والدروس'], ['videos', 'مكتبة الفيديو']]], ['practice', 'التدريب', [['practice', 'تدريب حر'], ['cases', 'الحالات'], ['journal', 'القيود'], ['cards', 'البطاقات']]], ['exam', 'الامتحان', []], ['sheet', 'المراجع', [['sheet', 'المعادلات'], ['lab', 'المعمل'], ['search', 'بحث']]], ['level', 'مستواي', [['level', 'المستوى والإنجاز'], ['plan', 'الأسبوعية'], ['sprint', 'يوم بيوم'], ['students', 'الطلبة']]]];
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sum = a => a.reduce((x, y) => x + y, 0), fmt = n => Math.round(n).toLocaleString('en-US');
 const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -14,18 +14,19 @@ const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.g
 const NUM = '[(√$]*\\d[\\d,.]*[)%]*', OPD = `(?:<b>${NUM}</b>|${NUM})`, MATH = new RegExp(`${OPD}(?:\\s*[−+×÷=≈]\\s*[(√$]*${OPD})+`, 'g');
 const mth = s => s.replace(MATH, x => { const t = x.match(/[.,]$/) ? x.slice(-1) : ''; return `<bdi dir="ltr">${t ? x.slice(0, -1) : x}</bdi>${t}`; });
 /* ---------- saved state ---------- */
-const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, park: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, sp: null, diag: null, mute: 0, rate: 1 };
+const LANG = document.documentElement.lang === 'en' ? 'en' : 'ar', DL = LANG === 'en' ? 'en-GB' : 'ar-EG-u-nu-latn';
+const KEY = 'fmaa-v1', blank = { done: {}, q: {}, cards: {}, ex: [], date: '', hrs: 6, ses: null, park: null, lang: 'en', name: '', voice: '', stu: {}, sd: {}, star: {}, days: {}, je: {}, cs: {}, sp: null, diag: null, lv: {}, mute: 0, rate: 1 };
 let S = { ...blank };
 try { S = { ...blank, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
 let owner = false, remote = null, rt = 0, synced = '';
-const packed = () => JSON.stringify({ done: S.done, q: S.q, cards: S.cards, ex: S.ex, date: S.date, hrs: S.hrs, name: S.name, stu: S.stu, sd: S.sd, star: S.star, days: S.days, je: S.je, cs: S.cs, sp: S.sp, diag: S.diag });
+const packed = () => JSON.stringify({ done: S.done, q: S.q, cards: S.cards, ex: S.ex, date: S.date, hrs: S.hrs, name: S.name, stu: S.stu, sd: S.sd, star: S.star, days: S.days, je: S.je, cs: S.cs, sp: S.sp, diag: S.diag, lv: S.lv });
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}
   if (remote) { clearTimeout(rt); rt = setTimeout(push, 2500); }
 }
 async function push() { const p = packed(); if (!remote || p === synced) return; try { await remote.set({ json: p }); synced = p; } catch {} }
 function merge(o) {
-  Object.assign(S.star, o.star); Object.assign(S.je, o.je); if (o.sp && !S.sp) S.sp = o.sp; Object.entries(o.cs || {}).forEach(([k, v]) => S.cs[k] = Math.max(S.cs[k] || 0, v)); if (o.diag && (!S.diag || o.diag.t > S.diag.t)) S.diag = o.diag; for (const k in o.days || {}) S.days[k] = Math.max(S.days[k] || 0, o.days[k]);
+  Object.assign(S.star, o.star); S.lv = { ...o.lv, ...S.lv }; Object.assign(S.je, o.je); if (o.sp && !S.sp) S.sp = o.sp; Object.entries(o.cs || {}).forEach(([k, v]) => S.cs[k] = Math.max(S.cs[k] || 0, v)); if (o.diag && (!S.diag || o.diag.t > S.diag.t)) S.diag = o.diag; for (const k in o.days || {}) S.days[k] = Math.max(S.days[k] || 0, o.days[k]);
   S.name = S.name || o.name || ''; for (const k in o.sd || {}) S.sd[k] = Math.max(S.sd[k] || 0, o.sd[k]);
   for (const k in o.stu || {}) S.stu[k] = [...new Map([...o.stu[k], ...(S.stu[k] || [])].map(r => [r.t, r])).values()].sort((x, y) => x.t - y.t).slice(-20);
   for (const k in S.sd) if (S.stu[k]) { S.stu[k] = S.stu[k].filter(r => r.t > S.sd[k]); if (!S.stu[k].length) delete S.stu[k]; }
@@ -70,7 +71,7 @@ const say = t => t.replace(/(\d),(?=\d{3})/g, '$1');
 /* best Arabic voice first: natural voices, then Egyptian */
 const arVoices = () => { try { const sc = v => (/natural|online|neural|enhanced|premium/i.test(v.name) ? 2 : 0) + (/eg/i.test(v.lang.slice(2)) ? 1 : 0); return speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)).sort((x, y) => sc(y) - sc(x)); } catch { return []; } };
 function voiceUI() {
-  const b = document.querySelector('.vo'); if (!b || !SITE) return; const L = arVoices();
+  const b = document.querySelector('.vo'); if (!b || !SITE || player?.T) return; const L = arVoices();
   b.innerHTML = L.length > 1 ? `<label for="vs">صوت الشرح</label><select id="vs">${L.map(v => `<option ${v.name === S.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : L.length ? '' : 'المتصفح ده مافيهوش صوت عربي، فالفيديو هيشتغل بالنص المكتوب. للصوت افتح الموقع من Microsoft Edge.';
   const s = $('#vs'); if (s) s.onchange = () => { S.voice = s.value; save(); if (player?.on) player.run(); };
 }
@@ -78,44 +79,63 @@ try { speechSynthesis.addEventListener('voiceschanged', voiceUI); } catch {}
 let player = null, sound = !S.mute, rate = S.rate || 1;
 class Player {
   constructor(el, l, start = 0) {
-    this.el = el; this.l = l; this.i = start; this.on = false; this.tok = 0; this.fresh = true;
+    this.el = el; this.l = l; this.i = start; this.on = false; this.tok = 0; this.fresh = true; this.T = typeof AUD !== 'undefined' && AUD[l.id]?.t;
     el.className = 'pl';
-    el.innerHTML = `<div class="stage"><div class="sc"></div><button class="big" aria-label="شغل الفيديو"><span>${PLAY}</span></button></div><p class="cap" aria-live="off"></p><div class="seg">${l.v.map((_, i) => `<button data-i="${i}" aria-label="المشهد ${i + 1}"><i></i></button>`).join('')}</div><div class="ctl"><button class="go">شغل</button><button data-c="prev">السابق</button><button data-c="next">التالي</button><button data-c="snd" class="sp"></button><button data-c="rate"></button><button data-c="full">ملء الشاشة</button></div>`;
+    el.innerHTML = `<div class="stage"><div class="sc"></div><div class="endc" hidden><b>الفيديو خلص</b><div>${this.after()}</div></div><button class="big" aria-label="شغل الفيديو"><span>${PLAY}</span></button></div><p class="cap" aria-live="off"></p><div class="seg">${l.v.map((_, i) => `<button data-i="${i}" aria-label="المشهد ${i + 1}"><i></i></button>`).join('')}</div><div class="ctl"><button class="go">شغل</button><button data-c="prev">السابق</button><button data-c="next">التالي</button>${this.T ? '<bdi class="tm" dir="ltr"></bdi>' : ''}<button data-c="snd" class="sp"></button><button data-c="rate"></button><button data-c="full">ملء الشاشة</button></div>${this.T ? '<p class="vo">الصوت مولّد بالكمبيوتر.</p>' : SITE ? '<div class="vo"></div>' : ''}<details class="tx"><summary>اقرأ كلام الفيديو</summary><ol>${l.v.map((s, i) => `<li><button data-i="${i}">${esc(s[0])}</button></li>`).join('')}</ol></details>`;
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.i) this.go(+b.dataset.i); else if (b.classList.contains('big') || b.classList.contains('go')) this.on ? this.pause() : this.play();
       else if (b.dataset.c === 'prev') this.go(Math.max(0, this.i - 1)); else if (b.dataset.c === 'next') this.go(Math.min(l.v.length - 1, this.i + 1));
-      else if (b.dataset.c === 'snd') { sound = !sound; S.mute = sound ? 0 : 1; save(); this.ui(); if (this.on) this.run(); }
-      else if (b.dataset.c === 'rate') { rate = rate === 1 ? 1.25 : rate === 1.25 ? 1.5 : rate === 1.5 ? .75 : 1; S.rate = rate; save(); this.ui(); if (this.on) this.run(); }
+      else if (b.dataset.c === 'snd') { sound = !sound; S.mute = sound ? 0 : 1; save(); this.ui(); if (this.a) this.a.muted = !sound; else if (this.on) this.run(); }
+      else if (b.dataset.c === 'rate') { rate = rate === 1 ? 1.25 : rate === 1.25 ? 1.5 : rate === 1.5 ? .75 : 1; S.rate = rate; save(); this.ui(); if (this.a) this.a.playbackRate = rate; else if (this.on) this.run(); }
+      else if (b.dataset.c === 'qs') { const q = $('#s3'); if (document.fullscreenElement) document.exitFullscreen(); if (q) q.scrollIntoView({ behavior: 'smooth' }); else location.hash = 'l-' + l.id; }
       else if (b.dataset.c === 'full') { const p = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); p?.catch?.(() => {}); }
     };
-    if (SITE) { el.parentNode.querySelector('.vo')?.remove(); el.insertAdjacentHTML('afterend', '<div class="vo"></div>'); voiceUI(); }
+    if (!this.T) voiceUI();
     this.draw(); this.ui();
   }
   draw() { const s = this.l.v[this.i], c = this.el.querySelector('.sc'), n = c.cloneNode(false); n.innerHTML = V[s[1]](s[2]); c.replaceWith(n); this.el.querySelector('.cap').textContent = s[0]; }
   ui() {
     const q = s => this.el.querySelector(s);
+    q('.endc').hidden = !this.end; this.clock();
     q('.big').hidden = !this.fresh; q('.go').textContent = this.on ? 'وقف' : this.end ? 'من الأول' : 'شغل';
     q('[data-c=snd]').textContent = sound ? 'الصوت شغال' : 'الصوت مقفول'; q('[data-c=rate]').innerHTML = `<bdi dir="ltr">${rate}x</bdi>`; q('[data-c=rate]').setAttribute('aria-label', 'السرعة ' + rate);
     this.el.querySelectorAll('.seg button').forEach((b, i) => b.className = i < this.i || this.end ? 'd' : i === this.i ? 'n' : '');
   }
-  hush() { this.tok++; clearTimeout(this.tm); try { tts?.stop()?.catch?.(() => {}); } catch {} try { speechSynthesis.cancel(); } catch {} }
+  /* what to do once the video is over */
+  after() {
+    const l = this.l, L = l.q ? SOLVE : LES, n = L[L.indexOf(l) + 1];
+    return (l.q ? `<a class="btn pri" href="#l-${l.l}">أسئلة الدرس</a>` : '<button class="pri" data-c="qs">حل أسئلة الدرس</button>') + (n ? `<a class="btn" href="#${l.q ? 'v' : 'l'}-${n.id}">${l.q ? 'المسألة الجاية' : 'الدرس الجاي'}</a>` : '');
+  }
+  clock() { const e = this.el.querySelector('.tm'), f = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'); if (e && this.T) e.textContent = f(this.end ? AUD[this.l.id].end : this.a ? this.a.currentTime : this.T[this.i]) + ' / ' + f(AUD[this.l.id].end); }
+  hush() { this.tok++; clearTimeout(this.tm); this.a?.pause(); try { tts?.stop()?.catch?.(() => {}); } catch {} try { speechSynthesis.cancel(); } catch {} }
   pause() { this.on = false; this.hush(); this.ui(); }
-  play() { if (this.end) { this.end = false; this.i = 0; } this.on = true; this.fresh = false; this.run(); }
-  go(i) { this.i = i; this.end = false; this.fresh = false; if (this.on) this.run(); else { this.draw(); this.ui(); } }
+  play() { if (this.end) { this.end = false; this.i = 0; if (this.a) this.a.currentTime = 0; } this.on = true; this.fresh = false; this.run(); }
+  go(i) { this.i = i; this.end = false; this.fresh = false; if (this.a) this.a.currentTime = this.T[i] + .02; if (this.on) this.run(); else { this.draw(); this.ui(); } }
   wait(ms) { return new Promise(r => this.tm = setTimeout(r, ms)); }
+  /* the whole lesson is one sound file, so nothing stops between scenes; T has the start time of every scene */
+  aud() {
+    if (!this.a) {
+      const a = this.a = new Audio(`${BASE}audio/${LANG}/${this.l.id}.mp3`); a.preload = 'auto'; if (this.i) a.currentTime = this.T[this.i] + .02;
+      a.ontimeupdate = () => { if (!this.on || a.seeking) return; this.clock(); let i = 0; while (i < this.T.length - 1 && this.T[i + 1] <= a.currentTime + .03) i++; if (i !== this.i) { this.i = i; this.draw(); this.ui(); } };
+      a.onended = () => { if (this.on) this.fin(); }; a.onerror = () => { this.a = null; this.T = null; voiceUI(); if (this.on) this.run(); };
+    }
+    this.draw(); this.ui(); this.a.muted = !sound; this.a.playbackRate = rate; this.a.play().catch(e => { if (e.name === 'NotAllowedError') this.pause(); });
+  }
+  fin() { this.on = false; this.end = true; this.ui(); if (!S.done[this.l.id]) { S.done[this.l.id] = Date.now(); save(); const b = $('#dn'); if (b) b.textContent = 'الدرس خلص'; } }
   async run() {
+    if (this.T) return this.aud();
     this.hush(); const my = this.tok; this.draw(); this.ui();
     const text = this.l.v[this.i][0], silent = () => this.wait(Math.max(3500, text.length * 78 / rate));
     const t0 = Date.now(); let spoke = false;
-    if (sound && tts) { try { await tts.speak(say(text), { rate, language: 'ar' }); spoke = true; } catch (e) { if (my !== this.tok) return; if (e?.code === 'viewer_stopped') return this.pause(); } }
+    if (sound && tts) { try { await tts.speak(say(text), { rate, language: LANG }); spoke = true; } catch (e) { if (my !== this.tok) return; if (e?.code === 'viewer_stopped') return this.pause(); } }
     if (my !== this.tok) return;
     if (!spoke && sound && Date.now() - t0 < 4000) spoke = await this.browserVoice(text);
     if (my !== this.tok) return;
     if (!spoke) await silent(); else await this.wait(Math.max(350, 2600 - (Date.now() - t0)));
     if (my !== this.tok) return;
     if (this.i < this.l.v.length - 1) { this.i++; this.run(); }
-    else { this.on = false; this.end = true; this.ui(); if (!S.done[this.l.id]) { S.done[this.l.id] = Date.now(); save(); const b = $('#dn'); if (b) b.textContent = 'الدرس خلص'; } }
+    else this.fin();
   }
   browserVoice(text) {
     return new Promise(res => {
@@ -127,7 +147,7 @@ class Player {
   }
 }
 try { speechSynthesis.getVoices(); } catch {}
-const mins = l => Math.max(1, Math.round(sum(l.v.map(s => s[0].length)) * 78 / 60000 * 10) / 10);
+const mins = l => typeof AUD !== 'undefined' && AUD[l.id] ? Math.max(1, Math.round(AUD[l.id].end / 6) / 10) : Math.max(1, Math.round(sum(l.v.map(s => s[0].length)) * 78 / 60000 * 10) / 10);
 
 /* ---------- questions ---------- */
 /* Arabic wording: whole sentences come from AR, options that are only numbers get their unit translated */
@@ -150,8 +170,22 @@ const makeG = f => { for (let k = 0; k < 60; k++) { const g = f(); if (new Set(g
 const gens = p => GEN.map(f => [f, f()[0]]).filter(x => x[1].startsWith(p));
 const acc = p => { let r = 0, n = 0; for (const k in S.q) if (k.startsWith(p)) { r += S.q[k][0]; n += S.q[k][0] + S.q[k][1]; } return n ? { p: Math.round(r / n * 100), n } : null; };
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`;
+let lvT = 0;
+/* level: the share of questions whose latest answer is right, weighted like the exam. How sure it is depends on how much was answered */
+const LVN = [[85, 'جاهز للامتحان'], [75, 'متقدم'], [60, 'متوسط'], [40, 'بيتأسس'], [0, 'مبتدئ']], lvn = s => LVN.find(x => s >= x[0])[1];
+function level() {
+  const U = DOM.map(d => { let r = 0, n = 0; for (const k in S.q) if (k[0] === d.id && S.q[k][3] != null) { n++; r += S.q[k][3]; } return { d, r, n, p: n ? Math.round(r / n * 100) : null }; }), A = U.filter(u => u.n), n = sum(U.map(u => u.n)); if (!n) return null;
+  const L = LES.map(l => Object.keys(S.q).filter(k => k.startsWith(l.id + '.')).length), c = n >= 200 && Math.min(...L) >= 6 ? 2 : n >= 60 && L.filter(x => x > 1).length >= 15 ? 1 : 0;
+  return { s: Math.round(100 * sum(A.map(u => u.r / u.n * u.d.w)) / sum(A.map(u => u.d.w))), U, n, c };
+}
+/* achievement: how much of the course is finished, whatever the score */
+function achieve() {
+  const best = f => Math.max(0, ...S.ex.filter(f).map(e => e.r / e.n * 100)), ue = DOM.filter(d => best(e => e.u === d.id) >= 75).length, full = best(e => !e.u && e.n >= 80), cs = Object.values(S.cs).filter(x => x >= 4).length, dn = LES.filter(l => S.done[l.id]).length, ok = okn(ALL), je = Object.keys(S.je).length;
+  const R = [['الدروس', dn, LES.length, 30, 'lessons'], ['أسئلة جاوبتها صح', ok, ALL.length, 30, 'practice'], ['امتحانات الوحدات بـ75% أو أكتر', ue, DOM.length, 15, 'exam'], ['حالات بنتيجة 4 من 5 أو أكتر', cs, CASES.length, 10, 'cases'], ['قيود اتحلت', je, JE.length, 10, 'journal'], ['امتحان كامل بـ75% أو أكتر', full >= 75 ? 1 : 0, 1, 5, 'exam']];
+  return { R, p: Math.floor(sum(R.map(x => x[1] / x[2] * x[3]))) };
+}
 function streak() { const d = today(); let n = 0; if (!S.days[dkey(d)]) d.setDate(d.getDate() - 1); while (S.days[dkey(d)]) { n++; d.setDate(d.getDate() - 1); } return n; }
-function mark(e, ok) { const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1; if (e.g || e.c) return; const r = S.q[e.id] || [0, 0, 0]; r[ok ? 0 : 1]++; r[2] = Date.now(); r[3] = ok ? 1 : 0;
+function mark(e, ok) { clearTimeout(lvT); lvT = setTimeout(() => { const L = level(); if (L) { S.lv[dkey(new Date())] = L.s; save(); } }, 300); const t = dkey(new Date()); S.days[t] = (S.days[t] || 0) + 1; if (e.g || e.c) return; const r = S.q[e.id] || [0, 0, 0]; r[ok ? 0 : 1]++; r[2] = Date.now(); r[3] = ok ? 1 : 0;
   /* spaced review: a miss comes back after 1 day, then 3, then 7, then leaves the list. r[4] step, r[5] due time (0 = finished) */
   const day = n => { const d = today(); d.setDate(d.getDate() + n); return d.getTime(); };
   if (!ok) { r[4] = 0; r[5] = day(1); } else if (r[5] && r[5] <= Date.now()) { r[4]++; r[5] = r[4] === 1 ? day(3) : r[4] === 2 ? day(7) : 0; }
@@ -268,6 +302,7 @@ const P = {
     app.innerHTML = `${du ? `<div class="due"><div class="w"><b>مراجعة النهاردة: ${du === 1 ? 'سؤال واحد' : du === 2 ? 'سؤالين' : du + (du < 11 ? ' أسئلة' : ' سؤال')}</b><button id="dr">راجعهم دلوقتي</button></div></div>` : ''}<div class="hero"><div class="w"><div><h1>ذاكر FMAA بالفيديو، وادخل الامتحان جاهز</h1><p>${LES.length} فيديو شرح و${SOLVE.length} فيديو حل مسائل بالعربي، و${ALL.length} سؤال بالإنجليزي أو العربي وشرح كل اختيار، وامتحان محاكاة بنفس التوقيت.</p><div class="row"><a class="btn pri" href="#l-${n.id}">${dn ? 'كمل: ' + n.t : 'ابدأ أول درس'}</a><a class="btn" href="#exam">جرب الامتحان</a></div></div><div><div id="pv"></div></div></div></div>
     <div class="w" style="padding-top:26px"><div class="start" style="margin-bottom:0"><button id="dy1"><b>جلسة النهاردة</b><small>15 سؤال متفصلين عليك: مراجعة، وأضعف دروسك، وجديد.</small></button><button id="dg"><b>${S.diag ? 'أعد تحديد المستوى' : 'حدد مستواك'}</b><small>38 سؤال، اتنين من كل درس، وبعدها الخطة تترتب حسب ضعفك.</small></button><a href="#journal"><b>مدرب القيود</b><small>${JE.length} عملية تسجلها بنفسك. خلصت ${Object.keys(S.je).length}.</small></a><a href="#cases"><b>حالات عملية</b><small>${CASES.length} حالات بقوائم وجداول، وأرقام جديدة كل مرة.</small></a></div></div>
     ${dkey(new Date()) <= JAN[1] || S.sp ? `<div class="w" style="padding-top:14px"><a class="jan" href="#sprint"><b>${S.sp ? 'خطتك اليومية للامتحان' : 'داخل امتحان يناير بالعربي؟'}</b><span>${S.sp ? `فاضل ${Math.max(0, gap(iso(new Date()), S.sp.e))} يوم. شوف مهام النهاردة.` : `من 18 إلى 27 يناير 2027. اعمل خطة يوم بيوم في ثانية.`}</span></a></div>` : ''}
+    <div class="w" style="padding-top:14px"><a class="lvb" href="#level">${(L => L ? `<span><small>مستواك</small><b>${lvn(L.s)}، <bdi>${L.s}%</bdi></b></span>` : '<span><small>مستواك</small><b>لسه متقاسش</b></span>')(level())}<span><small>الإنجاز</small><b><bdi>${achieve().p}%</bdi></b><span class="trk"><i style="width:${achieve().p}%"></i></span></span></a></div>
     <div class="w st4">${[['أيام مذاكرة ورا بعض', streak()], ['أسئلة اتحلت النهاردة', S.days[dkey(new Date())] || 0], ['شفت من البنك', `${Object.keys(S.q).length} / ${ALL.length}`], ['دقتك', acc('') ? acc('').p + '%' : 'لسه']].map(x => `<div><b><bdi>${x[1]}</bdi></b><small>${x[0]}</small></div>`).join('')}</div>
     <div class="w pad" style="padding-top:0"><h2>وزن كل قسم في الامتحان ومستواك فيه</h2>${DOM.map(d => { const L = LES.filter(l => l.id[0] === d.id), a = acc(d.id); return `<a class="dm" href="#s-${d.id}"><span><b>${d.ar}</b><small class="en" style="text-align:right">${d.en}</small></span><span class="trk"><i style="width:${d.w * 4}%"></i></span><em><b>${d.w}%</b>${L.filter(l => S.done[l.id]).length} من ${L.length} دروس${a ? `<br>دقتك ${a.p}%` : ''}</em></a>`; }).join('')}</div>
     <div class="facts"><div class="w pad"><h2>الامتحان في سطور</h2><dl><div><dt>الأسئلة</dt><dd>80 MCQ</dd></div><div><dt>المدة</dt><dd>ساعتين</dd></div><div><dt>النجاح</dt><dd>200 من 300</dd></div><div><dt>رسوم الامتحان</dt><dd>$299</dd></div><div><dt>المذاكرة المقترحة</dt><dd>50 ساعة</dd></div></dl><p>الإنجليزي متاح طول السنة. العربي في مواعيد محددة: 18 إلى 27 يناير 2027، و10 إلى 19 مايو 2027. مفيش شروط مؤهل أو خبرة. البيانات من <a href="https://www.gleim.com/fmaa-review/about-fmaa-exam/">Gleim</a> و<a href="https://www.imaglobal.org/certifications/fmaa/how-to">IMA</a> بتاريخ 24 ديسمبر 2026. راجع موقع IMA قبل ما تدفع.</p></div></div>
@@ -317,7 +352,7 @@ const P = {
     app.innerHTML = `<div class="w pad"><h1>مكتبة الفيديوهات</h1><p class="mut">${SITE ? 'كل الفيديوهات بتشتغل جوة الموقع.' : 'فيديو الموقع بيشتغل جوة الصفحة. فيديوهات يوتيوب بتفتح في تبويب جديد.'}</p><section class="sec"><h2>حل مسائل خطوة بخطوة<small>جرب تحل الأول، وبعدين شغل الفيديو.</small></h2><div class="ls">${SOLVE.map(vrow).join('')}</div></section>${DOM.map(d => `<section class="sec"><h2>${d.ar}</h2><div class="ls">${LES.filter(l => l.id[0] === d.id).map(l => lrow(l).replace('</small>', `</small><small>${l.v.length} مشاهد، حوالي ${mins(l)} دقيقة</small>`)).join('')}</div><h3 style="margin-top:22px">محاضرات من يوتيوب</h3>${vgrid([...new Map(LES.filter(l => l.id[0] === d.id).flatMap(l => l.y).map(v => [v[1], v])).values()])}</section>`).join('')}</div>`;
   },
   students(demo, open) {
-    const D = demo ? DEMO() : S.stu, last = n => D[n][D[n].length - 1], names = Object.keys(D).sort((x, y) => (tot(last(x)) ?? 101) - (tot(last(y)) ?? 101)), day = t => new Date(t).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' });
+    const D = demo ? DEMO() : S.stu, last = n => D[n][D[n].length - 1], names = Object.keys(D).sort((x, y) => (tot(last(x)) ?? 101) - (tot(last(y)) ?? 101)), day = t => new Date(t).toLocaleDateString(DL, { day: 'numeric', month: 'long' });
     const ac = names.map(n => tot(last(n))).filter(x => x != null), late = names.filter(n => Date.now() - last(n).t > 7 * 864e5), full = r => { const x = r.x[r.x.length - 1]; return x ? Math.round(x[1] / x[2] * 100) : null; }, o = open && D[open] && last(open);
     const gap = o && DOM.map(d => [d, o.a[d.id][1] ? o.a[d.id][0] / o.a[d.id][1] : null]).filter(x => x[1] != null).sort((x, y) => x[1] - y[1])[0], xs = o ? [...new Map(D[open].flatMap(r => r.x).map(x => [x[0], x])).values()].sort((x, y) => x[0] - y[0]) : [];
     const note = o ? `أهلًا ${o.n}، راجعت تقريرك في FMAA.\nخلصت ${o.d} من ${LES.length} درس${tot(o) != null ? `، ودقتك ${tot(o)}%` : ''}.\n${gap && gap[1] < .75 ? `ركز الأسبوع ده على: ${gap[0].ar}.` : 'مستواك كويس، كمل على نفس النظام.'}${o.w.length ? `\nراجع دروس: ${o.w.map(i => byId[i].t).join('، ')}.` : ''}\nوبعدها حل امتحان ${o.d < 12 ? 'مصغر' : 'كامل'} وابعتلي تقرير جديد.` : '';
@@ -336,7 +371,7 @@ const P = {
   journal(i = Math.max(0, JE.findIndex((_, k) => !S.je[k]))) {
     const j = JE[i], isAr = S.lang === 'ar', nm = k => ACC[k].split('|')[isAr ? 1 : 0], need = Object.keys(j[2]).length + Object.keys(j[3]).length, opts = [...new Set([...Object.keys(j[2]), ...Object.keys(j[3]), ...j[4]])].sort((a, b) => nm(a).localeCompare(nm(b)));
     app.innerHTML = `<div class="w pad"><div class="je"><h1>مدرب القيود</h1><p class="mut">اختار الحساب، واكتب المبلغ في المدين أو الدائن. خلصت ${Object.keys(S.je).length} من ${JE.length}.</p><div class="bar"><b>عملية ${i + 1} من ${JE.length}</b>${S.je[i] ? '<span class="mut">اتحلت</span>' : ''}<span style="flex:1"></span>${langBtn()}</div><p class="stem ${isAr ? 'ar' : 'en'}">${isAr ? bd(j[1]) : esc(j[0])}</p>
-    <div class="jr jh"><span>الحساب</span><span>مدين Debit</span><span>دائن Credit</span></div>${Array.from({ length: need }, (_, k) => `<div class="jr" data-r="${k}"><select aria-label="حساب السطر ${k + 1}" id="ja${k}"><option value="">اختار الحساب</option>${opts.map(o => `<option value="${o}">${nm(o)}</option>`).join('')}</select><input id="jd${k}" inputmode="decimal" dir="ltr" autocomplete="off" aria-label="مدين السطر ${k + 1}"><input id="jc${k}" inputmode="decimal" dir="ltr" autocomplete="off" aria-label="دائن السطر ${k + 1}"></div>`).join('')}
+    <div class="jr jh"><span>الحساب</span><span>مدين Debit</span><span>دائن Credit</span></div>${Array.from({ length: need }, (_, k) => `<div class="jr" data-r="${k}"><select aria-label="حساب السطر ${k + 1}" id="ja${k}"><option value="">اختار الحساب</option>${opts.map(o => `<option value="${o}">${nm(o)}</option>`).join('')}</select><input placeholder="مدين" id="jd${k}" inputmode="decimal" dir="ltr" autocomplete="off" aria-label="مدين السطر ${k + 1}"><input placeholder="دائن" id="jc${k}" inputmode="decimal" dir="ltr" autocomplete="off" aria-label="دائن السطر ${k + 1}"></div>`).join('')}
     <div class="row" style="margin-top:14px"><button class="pri" id="jk">راجع القيد</button><button id="js">وريني الحل</button><span style="flex:1"></span><button id="jp" ${i ? '' : 'disabled'}>السابق</button><button id="jn">${i < JE.length - 1 ? 'التالي' : 'من الأول'}</button></div><div id="jm" role="status"></div></div></div>`;
     const val = x => { const t = x.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g, ''); return t ? +t : 0; }, rows = [...app.querySelectorAll('[data-r]')], sol = `<table class="tb" style="margin-top:8px">${Object.entries(j[2]).map(([k, v]) => `<tr><td>${nm(k)}</td><td><bdi>${fmt(v)}</bdi></td><td></td></tr>`).join('')}${Object.entries(j[3]).map(([k, v]) => `<tr><td style="padding-inline-start:32px">${nm(k)}</td><td></td><td><bdi>${fmt(v)}</bdi></td></tr>`).join('')}</table>`;
     const show = (ok, m) => $('#jm').innerHTML = `<div class="why"><b class="${ok ? 'o' : 'n'}">${m}</b>${ok || ok === null ? ` ${mth(j[5])}${rep('قيد ' + (i + 1), j[1])}${sol}` : ''}</div>`;
@@ -358,7 +393,7 @@ const P = {
     const D = sprint(sp), n = D.length, t = gap(sp.s, now), ok = (i, k, x) => sp.d[i + '.' + k] || (x.l && S.done[x.l]), all = D.flatMap((d, i) => d.map((x, k) => [i, ok(i, k, x)])), late = all.filter(x => x[0] < t && !x[1]).length, dn = all.filter(x => x[1]).length, left = gap(now, sp.e), hr = Math.round(50 / gap(sp.s, sp.e) * 10) / 10;
     app.innerHTML = `<div class="w pad"><h1>خطة يوم بيوم</h1><p><b>${left > 0 ? `فاضل ${left} يوم على الامتحان.` : left === 0 ? 'الامتحان النهاردة. بالتوفيق.' : 'يوم الامتحان عدى.'}</b> خلصت ${dn} من ${all.length} مهمة.${left > 0 ? ` الـ50 ساعة المقترحة معناها حوالي ${hr} ساعة في اليوم.` : ''}</p><span class="trk" style="max-width:420px"><i style="width:${dn / all.length * 100}%"></i></span>
     <div class="row" style="margin:18px 0 26px">${late && left > 7 ? `<button class="pri" id="rd">عليك ${late} مهمة متأخرة، وزعهم من جديد</button>` : ''}<button id="sx">غيّر اليوم</button></div>
-    <ol class="dl">${D.map((d, i) => { const dt = dayAt(sp.s, i), done = d.every((x, k) => ok(i, k, x)); return `<li class="${i === t ? 'now' : done ? 'dn' : i < t ? 'lt' : ''}" ${i === t ? 'id="td"' : ''}><div><b>${dt.toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long' })}</b><small>${dt.toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}${i === t ? '، النهاردة' : ''}</small></div><div>${d.map((x, k) => `<label class="ck"><input type="checkbox" data-c="${i}.${k}" ${ok(i, k, x) ? 'checked' : ''} ${x.l && S.done[x.l] ? 'disabled' : ''}><span>${x.h ? `<a href="${x.h}">${x.t}</a>` : x.t}</span></label>`).join('')}</div></li>`; }).join('')}<li class="ex"><div><b>${dayAt(sp.e, 0).toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long' })}</b><small>${dayAt(sp.e, 0).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}</small></div><div><b>يوم الامتحان.</b> احضر قبل الموعد بنص ساعة على الأقل.</div></li></ol></div>`;
+    <ol class="dl">${D.map((d, i) => { const dt = dayAt(sp.s, i), done = d.every((x, k) => ok(i, k, x)); return `<li class="${i === t ? 'now' : done ? 'dn' : i < t ? 'lt' : ''}" ${i === t ? 'id="td"' : ''}><div><b>${dt.toLocaleDateString(DL, { weekday: 'long' })}</b><small>${dt.toLocaleDateString(DL, { day: 'numeric', month: 'long' })}${i === t ? '، النهاردة' : ''}</small></div><div>${d.map((x, k) => `<label class="ck"><input type="checkbox" data-c="${i}.${k}" ${ok(i, k, x) ? 'checked' : ''} ${x.l && S.done[x.l] ? 'disabled' : ''}><span>${x.h ? `<a href="${x.h}">${x.t}</a>` : x.t}</span></label>`).join('')}</div></li>`; }).join('')}<li class="ex"><div><b>${dayAt(sp.e, 0).toLocaleDateString(DL, { weekday: 'long' })}</b><small>${dayAt(sp.e, 0).toLocaleDateString(DL, { day: 'numeric', month: 'long' })}</small></div><div><b>يوم الامتحان.</b> احضر قبل الموعد بنص ساعة على الأقل.</div></li></ol></div>`;
     app.querySelectorAll('[data-c]').forEach(b => b.onchange = () => { b.checked ? sp.d[b.dataset.c] = 1 : delete sp.d[b.dataset.c]; save(); const y = scrollY; P.sprint(); scrollTo(0, y); $(`[data-c="${b.dataset.c}"]`)?.focus({ preventScroll: true }); });
     $('#sx').onclick = () => { P.sprint(1); scrollTo(0, 0); }; if ($('#rd')) $('#rd').onclick = () => make(sp.e);
   },
@@ -423,7 +458,7 @@ const P = {
     const live = liveEx();
     app.innerHTML = `<div class="w pad"><h1>امتحان المحاكاة</h1><p>بنفس أوزان الأقسام الرسمية. مفيش شرح لحد ما تسلم. البنك ${ALL.length} سؤال، وفوقهم ${GEN.length} قالب مسائل أرقامها بتتغير. الامتحان بيختار الأسئلة اللي ماشفتهاش الأول، وبيبدأ بأسئلة نمط الامتحان، ومعاها أسئلة على جداول بيانات.</p><p class="row">لغة الأسئلة دلوقتي: <b>${S.lang === 'ar' ? 'العربي' : 'الإنجليزي'}</b> ${langBtn()}</p>
     <div class="exs"><div><h2>كامل</h2><p>80 سؤال في 120 دقيقة، زي الحقيقي.</p><button class="pri" data-x="80,120">ابدأ الكامل</button></div><div><h2>مصغر</h2><p>20 سؤال في 30 دقيقة، كل الأقسام.</p><button data-x="20,30">ابدأ المصغر</button></div><div><h2>وحدة واحدة</h2><p>20 سؤال في 30 دقيقة.</p><div class="fld"><select id="xd" aria-label="الوحدة">${DOM.map(d => `<option value="${d.id}">${uno(d.id)}. ${d.ar}</option>`).join('')}</select><button data-x="20,30,1">ابدأ الوحدة</button></div></div></div>
-    ${S.ex.length ? `<h2 class="sec">محاولاتك</h2><table class="tb"><tr><th>التاريخ</th><th>النوع</th><th>النتيجة</th></tr>${S.ex.slice().reverse().map(e => `<tr><td>${new Date(e.t).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}</td><td>${e.n} سؤال${e.u ? `، الوحدة ${uno(e.u)}` : ''}</td><td><b>${Math.round(e.r / e.n * 100)}%</b> (${e.r})</td></tr>`).join('')}</table>` : ''}</div>`;
+    ${S.ex.length ? `<h2 class="sec">محاولاتك</h2><table class="tb"><tr><th>التاريخ</th><th>النوع</th><th>النتيجة</th></tr>${S.ex.slice().reverse().map(e => `<tr><td>${new Date(e.t).toLocaleDateString(DL, { day: 'numeric', month: 'long' })}</td><td>${e.n} سؤال${e.u ? `، الوحدة ${uno(e.u)}` : ''}</td><td><b>${Math.round(e.r / e.n * 100)}%</b> (${e.r})</td></tr>`).join('')}</table>` : ''}</div>`;
     wireLang(); app.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { const [n, m, d] = b.dataset.x.split(','), u = d && $('#xd').value, f = () => start(exam(+n, u), 'exam', +m, u ? { u, from: 's-' + u } : {}); live ? ask('عندك امتحان مفتوح', 'لو بدأت واحد جديد، القديم هيتمسح.', 'ابدأ الجديد', f) : f(); });
   },
   session() {
@@ -481,12 +516,26 @@ const P = {
       const uf = n => sg(Math.abs(n)) + (Math.abs(n) < .5 ? '' : n > 0 ? ' U' : ' F'), pv = (g('a1') - g('a2')) * g('a3'), ev = (g('a3') - g('a4')) * g('a2'); $('#r3').innerHTML = R('Price variance', uf(pv)) + R('Efficiency variance', uf(ev)) + R('Total', uf(pv + ev));
     }; app.querySelectorAll('input').forEach(i => i.oninput = calc); calc(); lab = calc;
   },
+  level() {
+    const L = level(), A = achieve(), dg = () => liveEx() ? ask('عندك اختبار مفتوح', 'لو بدأت تحديد المستوى، الاختبار المفتوح هيتمسح.', 'ابدأ', diagnose) : diagnose(), f = S.ex.filter(e => !e.u && e.n >= 20).slice(-3), av = f.length ? Math.round(sum(f.map(e => e.r)) / sum(f.map(e => e.n)) * 100) : null, H = Object.entries(S.lv).sort().slice(-30);
+    const wu = L && L.U.slice().sort((a, b) => (a.p ?? -1) - (b.p ?? -1))[0], nl = LES.find(l => !S.done[l.id] && (!wu || l.id[0] === wu.d.id)) || LES.find(l => !S.done[l.id]);
+    const next = !L ? null : due().length ? ['راجع الأسئلة المستحقة النهاردة', 'practice'] : wu.p == null || wu.p < 75 ? nl && nl.id[0] === wu.d.id ? [`درس ${lno(nl.id)}: ${nl.t}`, 'l-' + nl.id] : [`تدريب على الوحدة ${uno(wu.d.id)}: ${wu.d.ar}`, 's-' + wu.d.id] : nl ? [`درس ${lno(nl.id)}: ${nl.t}`, 'l-' + nl.id] : ['امتحان كامل 80 سؤال', 'exam'];
+    const step = [40, 60, 75, 85].find(x => L && L.s < x), B = [['أول درس', A.R[0][1] > 0], ['100 سؤال اتحلوا', Object.keys(S.q).length >= 100], ['7 أيام مذاكرة ورا بعض', streak() >= 7], ['كل الدروس', A.R[0][1] === LES.length], ['30 قيد', A.R[4][1] === JE.length], ['كل الحالات', A.R[3][1] === CASES.length], ['5 امتحانات وحدات', A.R[2][1] === DOM.length], ['امتحان كامل بـ75%', A.R[5][1] === 1]];
+    app.innerHTML = `<div class="w pad"><h1>المستوى والإنجاز</h1><div class="lv2"><section><h2>مستواك</h2>${L ? `<div class="score"><bdi>${L.s}%</bdi></div><p class="lvn"><b>${lvn(L.s)}</b></p><div class="sc5" aria-hidden="true">${[0, 40, 60, 75, 85].map((x, i, a) => `<i class="${L.s >= x ? 'y' : ''}" style="flex:${(a[i + 1] || 100) - x}"></i>`).join('')}</div><p class="mut">${step ? `فاضل ${step - L.s} نقطة للمستوى اللي بعده: ${lvn(step)}.` : 'أعلى مستوى. حافظ عليه بامتحان كامل كل أسبوع.'}</p><p><b>${['تقدير مبدئي.', 'تقدير معقول.', 'تقدير قوي.'][L.c]}</b> مبني على آخر إجابة ليك في ${L.n} سؤال، وكل وحدة بوزنها في الامتحان. ${L.c < 2 ? 'كل ما تحل أكتر في كل الدروس، التقدير يبقى أدق.' : ''} ده مقياس تدريب، مش توقع لدرجة IMA.</p><div class="row"><button id="dg">أعد قياس المستوى</button></div>` : '<p>لسه مفيش إجابات نقيس بيها. حل 38 سؤال، اتنين من كل درس، في 50 دقيقة بالكتير، ويطلع لك مستواك في كل وحدة.</p><button class="pri" id="dg">قيس مستواك دلوقتي</button>'}</section>
+    <section><h2>الإنجاز</h2><div class="score"><bdi>${A.p}%</bdi></div><p class="mut">خلصت قد إيه من البرنامج، بغض النظر عن الدرجات.</p>${A.R.map(x => `<a class="ach" href="#${x[4]}"><span>${x[0]}</span><b><bdi>${x[1]} / ${x[2]}</bdi></b><span class="trk"><i style="width:${x[1] / x[2] * 100}%"></i></span></a>`).join('')}</section></div>
+    ${next ? `<div class="nxt"><div><small>الخطوة الجاية</small><b>${next[0]}</b></div><a class="btn pri" href="#${next[1]}">ابدأ</a></div>` : ''}
+    ${L ? `<section class="sec"><h2>مستواك في كل وحدة</h2>${L.U.map(u => `<a class="dm" href="#s-${u.d.id}"><span><b>${uno(u.d.id)}. ${u.d.ar}</b><small>${u.d.w}% من الامتحان</small></span><span class="trk mk"><i style="width:${u.p || 0}%"></i></span><em><b>${u.p == null ? 'لسه' : u.p + '%'}</b>${u.n ? `${u.r} صح من ${u.n}` : 'ابدأ أسئلتها'}</em></a>`).join('')}<p class="mut">الخط الرأسي عند 75%، وده الهدف قبل ما تحجز.</p></section>` : ''}
+    ${H.length > 1 ? `<section class="sec"><h2>تطور مستواك</h2><svg class="hs" viewBox="0 0 600 170" role="img" aria-label="مستواك من ${H[0][1]}% إلى ${H[H.length - 1][1]}%" direction="ltr"><path d="M52 ${150 - 75 * 1.35}H590" stroke="var(--mut)" stroke-dasharray="5 5"/><text x="0" y="${154 - 75 * 1.35}">75%</text><path d="M52 150H590" stroke="var(--line)"/><text x="0" y="154">0%</text><path d="${H.map((h, i) => `${i ? 'L' : 'M'}${52 + i * 532 / (H.length - 1)} ${150 - h[1] * 1.35}`).join('')}" fill="none" stroke="var(--hot)" stroke-width="3"/>${H.map((h, i) => `<circle cx="${52 + i * 532 / (H.length - 1)}" cy="${150 - h[1] * 1.35}" r="4" fill="var(--hot)"><title>${h[0]}: ${h[1]}%</title></circle>`).join('')}</svg></section>` : ''}
+    ${av != null ? `<p class="sec">متوسط آخر ${f.length === 1 ? 'امتحان' : f.length + ' امتحانات'} محاكاة: <b>${av}%</b>.</p>` : ''}
+    <section class="sec"><h2>علامات على الطريق</h2><ul class="bdg">${B.map(b => `<li class="${b[1] ? 'y' : ''}">${b[0]}<small>${b[1] ? 'تمت' : 'لسه'}</small></li>`).join('')}</ul></section></div>`;
+    $('#dg').onclick = dg;
+  },
   plan() {
     const dn = LES.filter(l => S.done[l.id]).length, tq = sum(Object.values(S.q).map(r => r[0] + r[1])), d = S.date ? new Date(S.date + 'T00:00') : null, days = d ? Math.round((d - today()) / 864e5) : 0, rest = LES.filter(l => !S.done[l.id]).sort((a, b) => S.diag ? S.diag.r[a.id] - S.diag.r[b.id] : 0);
     let out = ''; if (d && days > 0) {
       const wks = Math.max(1, Math.ceil(days / 7)), sw = Math.max(1, wks - Math.max(1, Math.round(wks * .25))), per = Math.ceil(rest.length / sw), hrs = Math.round(days / 7 * S.hrs), rows = []; let k = 0;
       for (let w = 0; w < wks; w++) { const a = new Date(today().getTime()); a.setDate(a.getDate() + w * 7); const L = rest.slice(k, k + per); k += per; rows.push([a, L.length ? L.map(l => `<a href="#l-${l.id}">${l.t}</a>`).join('، ') + '، وأسئلة كل درس' : w === wks - 1 ? '<a href="#exam">امتحان كامل</a> ومراجعة الأخطاء والبطاقات' : '<a href="#practice">تدريب على أضعف قسم</a> و<a href="#exam">امتحان مصغر</a>']); }
-      out = `<p style="margin-top:18px"><b>فاضل ${days} يوم.</b> بمعدل ${S.hrs} ساعات في الأسبوع هتذاكر حوالي ${hrs} ساعة. ${hrs < 50 ? `المقترح من IMA حوالي 50، يعني محتاج ${Math.ceil(50 / (days / 7))} ساعات في الأسبوع لو بتبدأ من الصفر.` : 'ده يغطي الـ 50 ساعة المقترحة من IMA.'}</p><table class="tb"><tr><th>الأسبوع من</th><th>المطلوب</th></tr>${rows.slice(0, 30).map(r => `<tr><td style="white-space:nowrap">${r[0].toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long' })}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+      out = `<p style="margin-top:18px"><b>فاضل ${days} يوم.</b> بمعدل ${S.hrs} ساعات في الأسبوع هتذاكر حوالي ${hrs} ساعة. ${hrs < 50 ? `المقترح من IMA حوالي 50، يعني محتاج ${Math.ceil(50 / (days / 7))} ساعات في الأسبوع لو بتبدأ من الصفر.` : 'ده يغطي الـ 50 ساعة المقترحة من IMA.'}</p><table class="tb"><tr><th>الأسبوع من</th><th>المطلوب</th></tr>${rows.slice(0, 30).map(r => `<tr><td style="white-space:nowrap">${r[0].toLocaleDateString(DL, { day: 'numeric', month: 'long' })}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
     } else out = `<p style="margin-top:18px">${d ? 'التاريخ ده عدى. اختار تاريخ جاي.' : 'اختار تاريخ الامتحان، وهوزع لك الدروس على الأسابيع.'}</p>`;
     app.innerHTML = `<div class="w pad"><h1>خطتي</h1><p><a href="#sprint">عايز خطة يوم بيوم بدل الأسبوعية؟</a></p>${S.diag ? '<p class="mut">الدروس مرتبة حسب نتيجة تحديد المستوى، الأضعف الأول.</p>' : ''}<div class="res">${[['دروس خلصت', `${dn} / ${LES.length}`], ['أسئلة اتحلت', tq], ['الدقة', acc('') ? acc('').p + '%' : 'لسه'], ['محاولات امتحان', S.ex.length]].map(x => `<div><small>${x[0]}</small><b><bdi>${x[1]}</bdi></b></div>`).join('')}</div>
     <div class="fld sec" style="max-width:520px"><label for="dt">تاريخ الامتحان<input type="date" id="dt" value="${esc(S.date)}"></label><label for="hr">ساعات في الأسبوع<input type="number" id="hr" min="1" max="60" value="${+S.hrs}"></label></div>${out}
@@ -558,8 +607,9 @@ addEventListener('keydown', e => {
 if (SITE) {
   const th = $('#th'), dark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches, lab = () => th.textContent = dark() ? 'فاتح' : 'غامق';
   lab(); th.onclick = () => { const t = dark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('fmaa-theme', t); } catch {} lab(); };
+  const lx = $('#lgx'), lh = lx.getAttribute('href'); lx.onclick = () => { if (player?.on) player.pause(); lx.href = lh + location.hash; try { localStorage.setItem('fmaa-ui', LANG === 'en' ? 'ar' : 'en'); } catch {} };
   const ib = $('#ins'); let ev = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; ib.hidden = false; }); ib.onclick = () => { ev?.prompt(); ib.hidden = true; }; addEventListener('appinstalled', () => ib.hidden = true);
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register(BASE + 'sw.js').catch(() => {});
 }
 route();
 }

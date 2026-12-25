@@ -1,8 +1,8 @@
 {
- "name": "أكاديمية FMAA من LedgerFlow",
+ "name": "LedgerFlow FMAA Academy",
  "short_name": "FMAA",
- "lang": "ar",
- "dir": "rtl",
+ "lang": "en",
+ "dir": "ltr",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
