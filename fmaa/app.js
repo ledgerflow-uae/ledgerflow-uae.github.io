@@ -48,8 +48,7 @@ function merge(o) {
     if (['home', 'lessons', 'plan', 'videos'].includes(cur) && !/^#v-/.test(location.hash) && scrollY < 50 && !(player && player.on)) route();
   } catch {}
 })();
-let tts = null, sample = null;
-(async () => { try { tts = await window.claude?.use('tts'); } catch {} })();
+let sample = null;
 (async () => { try { sample = await window.claude?.use('sample'); document.querySelectorAll('.ask').forEach(e => e.hidden = !sample); } catch {} })();
 
 /* ---------- video scenes ---------- */
@@ -67,15 +66,6 @@ const V = {
   G: d => `<svg viewBox="0 0 400 215" direction="ltr" font-size="13" fill="#fff" font-weight="500"><path d="M40 10V185H385" stroke="#8fc3dc" fill="none" stroke-width="2"/><path class="dr" style="--i:1" pathLength="1" d="M40 185L370 20" stroke="#fff" stroke-width="4" fill="none"/><path class="dr" style="--i:3" pathLength="1" d="M40 135L370 70" stroke="#f97355" stroke-width="4" fill="none"/><g class="a" style="--i:5"><circle cx="205" cy="102.5" r="8" fill="#ffe4dc" stroke="#f97355" stroke-width="3"/><path d="M205 112V185" stroke="#a5efe2" stroke-dasharray="4 4"/><text x="205" y="205" text-anchor="middle" font-size="15" font-weight="700">${d[1]}</text></g><text x="355" y="16" text-anchor="end" class="a" style="--i:2">Revenue</text><text x="372" y="92" text-anchor="end" class="a" fill="#ffc2b3" style="--i:4">Total cost</text><text x="46" y="106" class="a" style="--i:3.5" fill="#ffc2b3">Fixed 40,000</text></svg>`,
   X: d => `<svg viewBox="0 0 400 215" direction="ltr" fill="#fff" font-weight="700" font-size="17" text-anchor="middle"><path class="dr" style="--i:0" pathLength="1" d="M200 40L320 175H80Z" fill="none" stroke="#f97355" stroke-width="7" stroke-linejoin="round"/><text x="200" y="26" class="a" style="--i:2">${d[0]}</text><text x="85" y="202" class="a" style="--i:3">${d[1]}</text><text x="315" y="202" class="a" style="--i:4">${d[2]}</text><text x="200" y="135" class="a" style="--i:5" fill="#a5efe2" font-size="22">Fraud</text></svg>`
 };
-const say = t => t.replace(/(\d),(?=\d{3})/g, '$1');
-/* best Arabic voice first: natural voices, then Egyptian */
-const arVoices = () => { try { const sc = v => (/natural|online|neural|enhanced|premium/i.test(v.name) ? 2 : 0) + (/eg/i.test(v.lang.slice(2)) ? 1 : 0); return speechSynthesis.getVoices().filter(v => /^ar/i.test(v.lang)).sort((x, y) => sc(y) - sc(x)); } catch { return []; } };
-function voiceUI() {
-  const b = document.querySelector('.vo'); if (!b || !SITE || player?.T) return; const L = arVoices();
-  b.innerHTML = L.length > 1 ? `<label for="vs">صوت الشرح</label><select id="vs">${L.map(v => `<option ${v.name === S.voice ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : L.length ? '' : 'المتصفح ده مافيهوش صوت عربي، فالفيديو هيشتغل بالنص المكتوب. للصوت افتح الموقع من Microsoft Edge.';
-  const s = $('#vs'); if (s) s.onchange = () => { S.voice = s.value; save(); if (player?.on) player.run(); };
-}
-try { speechSynthesis.addEventListener('voiceschanged', voiceUI); } catch {}
 let player = null, sound = !S.mute, rate = S.rate || 1;
 class Player {
   constructor(el, l, start = 0) {
@@ -91,7 +81,6 @@ class Player {
       else if (b.dataset.c === 'qs') { const q = $('#s3'); if (document.fullscreenElement) document.exitFullscreen(); if (q) q.scrollIntoView({ behavior: 'smooth' }); else location.hash = 'l-' + l.id; }
       else if (b.dataset.c === 'full') { const p = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); p?.catch?.(() => {}); }
     };
-    if (!this.T) voiceUI();
     this.draw(); this.ui();
   }
   draw() { const s = this.l.v[this.i], c = this.el.querySelector('.sc'), n = c.cloneNode(false); n.innerHTML = V[s[1]](s[2]); c.replaceWith(n); this.el.querySelector('.cap').textContent = s[0]; }
@@ -108,7 +97,7 @@ class Player {
     return (l.q ? `<a class="btn pri" href="#l-${l.l}">أسئلة الدرس</a>` : '<button class="pri" data-c="qs">حل أسئلة الدرس</button>') + (n ? `<a class="btn" href="#${l.q ? 'v' : 'l'}-${n.id}">${l.q ? 'المسألة الجاية' : 'الدرس الجاي'}</a>` : '');
   }
   clock() { const e = this.el.querySelector('.tm'), f = x => Math.floor(x / 60) + ':' + String(Math.floor(x % 60)).padStart(2, '0'); if (e && this.T) e.textContent = f(this.end ? AUD[this.l.id].end : this.a ? this.a.currentTime : this.T[this.i]) + ' / ' + f(AUD[this.l.id].end); }
-  hush() { this.tok++; clearTimeout(this.tm); this.a?.pause(); try { tts?.stop()?.catch?.(() => {}); } catch {} try { speechSynthesis.cancel(); } catch {} }
+  hush() { this.tok++; clearTimeout(this.tm); this.a?.pause(); }
   pause() { this.on = false; this.hush(); this.ui(); }
   play() { if (this.end) { this.end = false; this.i = 0; if (this.a) this.a.currentTime = 0; } this.on = true; clearTimeout(this.tm); this.fresh = false; this.run(); }
   go(i) { this.i = i; this.end = false; this.fresh = false; if (this.a) this.a.currentTime = this.T[i] + .02; if (this.on) this.run(); else { this.draw(); this.ui(); } }
@@ -116,9 +105,9 @@ class Player {
   /* the whole lesson is one sound file, so nothing stops between scenes; T has the start time of every scene */
   aud() {
     if (!this.a) {
-      const a = this.a = new Audio(`${BASE}audio/${LANG}/${this.l.id}.mp3`); a.preload = 'auto'; if (this.i) a.currentTime = this.T[this.i] + .02;
+      const a = this.a = new Audio(`${BASE}audio/${LANG}/${this.l.id}.mp3${this.bad ? '?r=' + this.bad : ''}`); a.preload = 'auto'; if (this.i) a.currentTime = this.T[this.i] + .02;
       a.ontimeupdate = () => { if (!this.on || a.seeking) return; this.clock(); let i = 0; while (i < this.T.length - 1 && this.T[i + 1] <= a.currentTime + .03) i++; if (i !== this.i) { this.i = i; this.draw(); this.ui(); } };
-      a.onended = () => { if (this.on) this.fin(); }; a.onerror = () => { this.a = null; this.T = null; voiceUI(); if (this.on) this.run(); };
+      a.onended = () => { if (this.on) this.fin(); }; a.onerror = () => { if (this.a !== a) return; this.a = null; this.bad = (this.bad || 0) + 1; if (this.bad > 2) { this.T = null; const b = this.el.querySelector('.vo'); if (b) b.textContent = 'ملف الصوت ماتحملش، فالفيديو شغال بالكلام المكتوب.'; } if (this.on) this.tm = setTimeout(() => this.run(), 800); };
     }
     this.draw(); this.ui(); this.a.muted = !sound; this.a.playbackRate = rate; this.a.play().catch(e => { if (e.name === 'NotAllowedError') this.pause(); });
   }
@@ -126,27 +115,13 @@ class Player {
   async run() {
     if (this.T) { if (this.a && Math.abs(this.a.currentTime - this.T[this.i]) > (this.T[this.i + 1] ?? 1e9) - this.T[this.i]) this.a.currentTime = this.T[this.i] + .02; return this.aud(); }
     this.hush(); const my = this.tok; this.draw(); this.ui();
-    const text = this.l.v[this.i][0], silent = () => this.wait(Math.max(3500, text.length * 78 / rate));
-    const t0 = Date.now(); let spoke = false;
-    if (sound && tts) { try { await tts.speak(say(text), { rate, language: LANG }); spoke = true; } catch (e) { if (my !== this.tok) return; if (e?.code === 'viewer_stopped') return this.pause(); } }
-    if (my !== this.tok) return;
-    if (!spoke && sound && Date.now() - t0 < 4000) spoke = await this.browserVoice(text);
-    if (my !== this.tok) return;
-    if (!spoke) await silent(); else await this.wait(Math.max(350, 2600 - (Date.now() - t0)));
+    /* no sound file: captions only, never a voice of the device */
+    await this.wait(Math.max(3500, this.l.v[this.i][0].length * 78 / rate));
     if (my !== this.tok) return;
     if (this.i < this.l.v.length - 1) { this.i++; this.run(); }
     else this.fin();
   }
-  browserVoice(text) {
-    return new Promise(res => {
-      try {
-        const v = arVoices().find(v => v.name === S.voice) || arVoices()[0]; if (!v) return res(false);
-        const u = new SpeechSynthesisUtterance(say(text)); u.voice = v; u.lang = v.lang; u.rate = rate; const wd = setTimeout(() => res(true), text.length * 150 / rate + 5000); u.onend = () => { clearTimeout(wd); res(true); }; u.onerror = () => { clearTimeout(wd); res(false); }; this.u = u; speechSynthesis.speak(u);
-      } catch { res(false); }
-    });
-  }
 }
-try { speechSynthesis.getVoices(); } catch {}
 const mins = l => typeof AUD !== 'undefined' && AUD[l.id] ? Math.max(1, Math.round(AUD[l.id].end / 6) / 10) : Math.max(1, Math.round(sum(l.v.map(s => s[0].length)) * 78 / 60000 * 10) / 10);
 
 /* ---------- questions ---------- */
