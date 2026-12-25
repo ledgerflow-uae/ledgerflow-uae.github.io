@@ -50,7 +50,7 @@ Copyright|حقوق نشر|a
 Bonds payable|سندات مستحقة الدفع|l
 Additional paid-in capital|رأس المال الإضافي المدفوع|q
 Bad debts for the year|الديون المعدومة عن السنة|x
-Customer deposits|تأمينات العملاء|l`);
+Customer deposits|دفعات مقدمة من العملاء|l`);
 drill('a2', '# Which type of adjusting entry is needed?', '# أي نوع من قيود التسوية مطلوب؟', {
   p: ['Prepaid expense', 'مصروف مدفوع مقدمًا', 'مدفوع مقدمًا: دفعت الأول والاستهلاك بعدين.'], u: ['Unearned revenue', 'إيراد مقبوض مقدمًا', 'مقبوض مقدمًا: قبضت الأول والخدمة بعدين.'], x: ['Accrued expense', 'مصروف مستحق', 'مصروف مستحق: اتحمل ولسه مااتدفعش.'], r: ['Accrued revenue', 'إيراد مستحق', 'إيراد مستحق: اتكسب ولسه مااتقبضش.'], d: ['Depreciation', 'إهلاك', 'إهلاك: توزيع تكلفة أصل ثابت على عمره.'] }, `
 Two months of a one-year insurance policy paid in advance have expired.|انقضى شهران من وثيقة تأمين لمدة سنة مدفوعة مقدمًا.|p
@@ -113,11 +113,11 @@ restoring lost data from a backup file|استعادة بيانات مفقودة 
 locking inventory in a restricted warehouse|حفظ المخزون في مستودع مقيد الدخول|p
 performing a surprise count of petty cash|إجراء جرد مفاجئ للعهدة النقدية|d
 rewriting a procedure after an error is found|إعادة كتابة إجراء بعد اكتشاف خطأ|c
-checking references before hiring|التحقق من المراجع قبل التعيين|p
+checking references before hiring|سؤال جهات العمل السابقة عن المرشح قبل تعيينه|p
 reviewing exception reports of unusual transactions|مراجعة تقارير الاستثناءات للعمليات غير المعتادة|d
 owner review of all entries because one clerk does all bookkeeping|مراجعة المالك لكل القيود لأن موظفًا واحدًا يمسك الدفاتر|m
 requiring a password to enter the accounting system|اشتراط كلمة مرور لدخول النظام المحاسبي|p
-comparing physical inventory with the perpetual records|مقارنة الجرد الفعلي بالسجلات المستمرة|d
+comparing physical inventory with the perpetual records|مقارنة الجرد الفعلي بسجلات الجرد المستمر|d
 retraining staff after repeated posting errors|إعادة تدريب الموظفين بعد أخطاء ترحيل متكررة|c
 checking a customer's credit before a sale is approved|فحص ائتمان العميل قبل اعتماد البيع|p
 an internal audit of last quarter's expense reports|مراجعة داخلية لتقارير مصروفات الربع الماضي|d
@@ -181,7 +181,7 @@ dividend income|إيراد التوزيعات|x
 advertising|الإعلان|o
 inventory shrinkage included in the cost of merchandise|عجز المخزون ضمن تكلفة البضاعة|g
 bad debt expense|مصروف الديون المعدومة|o`);
-drill('b4', 'To which family of ratios does # belong?', 'إلى أي مجموعة نسب ينتمي #؟', {
+drill('b4', 'To which family of ratios does # belong?', 'أي مجموعة نسب تضم #؟', {
   l: ['Liquidity', 'السيولة', 'السيولة: القدرة على السداد القريب.'], v: ['Leverage', 'الرافعة المالية', 'الرافعة: حجم الديون والقدرة على خدمتها.'], a: ['Activity', 'النشاط', 'النشاط: سرعة استغلال الأصول.'], p: ['Profitability', 'الربحية', 'الربحية: المكسب من المبيعات أو الأصول أو الملكية.'] }, `
 the current ratio|نسبة التداول|l
 debt to equity|الديون إلى حقوق الملكية|v
@@ -321,7 +321,7 @@ New workers needed more hours per unit.|احتاج العمال الجدد سا�
 The plant produced far fewer units than planned.|أنتج المصنع وحدات أقل كثيرًا من المخطط.|v
 Material was shipped by air because of a late order.|شُحنت المواد جوًا بسبب تأخر الطلب.|p
 Low-quality material caused heavy scrap.|سببت مواد منخفضة الجودة خردة كثيرة.|q
-Senior workers did jobs planned for junior workers.|أدى عمال كبار أعمالًا مخططة لعمال مبتدئين.|r
+Senior workers did jobs planned for junior workers.|أدى عمال ذوو خبرة عالية أعمالًا مخططة لعمال مبتدئين.|r
 Machine breakdowns left workers idle on the clock.|أدت أعطال الآلات إلى توقف العمال أثناء الدوام.|e
 Strong demand led to production above the planned level.|أدى الطلب القوي إلى إنتاج أعلى من المخطط.|v
 Better training reduced the time per unit.|قلل التدريب الأفضل الوقت لكل وحدة.|e
@@ -361,7 +361,7 @@ drill('e1', '# Which element is illustrated?', '# أي عنصر يوضحه ذل�
 An employee faces large medical bills.|يواجه موظف فواتير علاج كبيرة.|p
 One person controls both cash and the records.|شخص واحد يتحكم في النقدية والسجلات.|o
 "I will pay it back next month."|"سأعيده الشهر القادم."|r
-A clerk and a supplier agree to submit false invoices.|يتفق كاتب ومورد على تقديم فواتير مزورة.|c
+A clerk and a supplier agree to submit false invoices.|يتفق موظف ومورد على تقديم فواتير مزورة.|c
 Managers must meet unrealistic profit targets to keep their jobs.|يجب على المديرين بلوغ أهداف ربح غير واقعية للاحتفاظ بوظائفهم.|p
 Bank reconciliations have not been done for a year.|لم تُعد تسويات البنك منذ سنة.|o
 "Everyone here does it."|"الجميع هنا يفعل ذلك."|r
